@@ -14,10 +14,12 @@ namespace Medicines.Interfaces
         Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetAllMedicinesAsync(long userId);
         Task<Result<Medicine?, EMedicinesStatusCode>> GetMedicineByIdAsync(Guid id);
         Task<Result<Medicine?, EMedicinesStatusCode>> GetMedicineByNameAsync(string name, long userId);
-        Task<Result<bool, EMedicinesStatusCode>> AddMedicineAsync(string name, int pillsQuantity, DateTimeOffset scheduledTime, long userId);
-        Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineAsync(string name, int pillsQuantity, DateTimeOffset scheduledTime, long userId);
+        Task<Result<bool, EMedicinesStatusCode>> AddMedicineAsync(string name, int pillsQuantity, TimeOnly time, long userId);
+        Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineAsync(string name, int pillsQuantity, long userId);
         Task<Result<bool, EMedicinesStatusCode>> AddMedicinePillsAsync(string name, int pillsQuantity, long userId);
-        Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineScheduledTime(string name, DateTimeOffset scheduledTime, long userId);
+        Task<Result<bool, EMedicinesStatusCode>> AddMedicineTimeAsync(string name, TimeOnly time, long userId);
+        Task<Result<bool, EMedicinesStatusCode>> RemoveMedicineTimeAsync(string name, TimeOnly time, long userId);
+        Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineScheduledTime(string name, TimeOnly? currentTime, TimeOnly newTime, long userId);
         Task<Result<bool, EMedicinesStatusCode>> DeleteMedicineAsync(string name, long userId);
         Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesWithFewPills(long userId);
         Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesToTakeTodayAsync(long userId);

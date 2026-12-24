@@ -25,7 +25,7 @@ namespace Medicines.Services
 
         private Command ExtractAddCommand(string text)
         {
-            var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)\s+(\d{2}):(\d{2})$");
+            var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
 
             if (!match.Success)
                 return new UnknownCommand();
@@ -77,31 +77,60 @@ namespace Medicines.Services
 
         private Command ExtractScheduleCommand(string text)
         {
-            var match = Regex.Match(text, @"^/schedule\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d{2}):(\d{2})$");
+            var match = Regex.Match(text, @"^/schedule\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)(?:\s+([01][0-9]|2[0-3]):([0-5][0-9]))?\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
 
             if(!match.Success)
+                return new UnknownCommand();
+
+            string medicine = match.Groups[1].Value;
+            TimeOnly? currentTime = match.Groups[2].Success
+                ? new TimeOnly(int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value))
+                : null;
+            int hours = int.Parse(match.Groups[4].Value);
+            int minutes = int.Parse(match.Groups[5].Value);
+
+            return new ScheduleCommand(medicine, hours, minutes, currentTime);
+        }
+
+        private Command ExtractAddTimeCommand(string text)
+        {
+            var match = Regex.Match(text, @"^/addtime\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
+
+            if (!match.Success)
                 return new UnknownCommand();
 
             string medicine = match.Groups[1].Value;
             int hours = int.Parse(match.Groups[2].Value);
             int minutes = int.Parse(match.Groups[3].Value);
 
-            return new ScheduleCommand(medicine, hours, minutes);
+            return new AddTimeCommand(medicine, hours, minutes);
+        }
+
+        private Command ExtractRemoveTimeCommand(string text)
+        {
+            var match = Regex.Match(text, @"^/removetime\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
+
+            if (!match.Success)
+                return new UnknownCommand();
+
+            string medicine = match.Groups[1].Value;
+            int hours = int.Parse(match.Groups[2].Value);
+            int minutes = int.Parse(match.Groups[3].Value);
+
+            return new RemoveTimeCommand(medicine, hours, minutes);
         }
 
         private Command ExtractUpdateCommand(string text)
         {
-            var match = Regex.Match(text, @"^/update\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)\s+(\d{2}):(\d{2})$");
+            var match = Regex.Match(text, @"^/update\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)$");
 
             if(!match.Success)
                 return new UnknownCommand();
 
             string medicine = match.Groups[1].Value;
             int quantity = int.Parse(match.Groups[2].Value);
-            int hours = int.Parse(match.Groups[3].Value);
-            int minutes = int.Parse(match.Groups[4].Value);
 
-            return new UpdateCommand(medicine, quantity, hours, minutes);
+            return new UpdateCommand(medicine, quantity);
         }
 
         public Command Extract(string text)
@@ -114,6 +143,14 @@ namespace Medicines.Services
             if (text.StartsWith("/start"))
             {
                 return ExtractStartCommand(text);
+            }
+            else if (text.StartsWith("/addtime")) // must come before /add
+            {
+                return ExtractAddTimeCommand(text);
+            }
+            else if (text.StartsWith("/removetime")) // must come before /remove
+            {
+                return ExtractRemoveTimeCommand(text);
             }
             else if (text.StartsWith("/add"))
             {

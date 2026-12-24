@@ -12,6 +12,8 @@ namespace Medicines.Context
     {
         public DbSet<Medicine> Medicines { get; private set; }
 
+        public DbSet<MedicineSchedule> MedicineSchedules { get; private set; }
+
         public DbSet<User> Users { get; private set; }
 
         public RepositoryContext(DbContextOptions<RepositoryContext> options) : base(options)
@@ -26,8 +28,19 @@ namespace Medicines.Context
                 med.HasKey(m => m.Id);
                 med.Property(m => m.Name).IsRequired();
                 med.Property(m => m.UserId).IsRequired();
-                med.Property(m => m.ScheduledTime).IsRequired();
-                med.HasIndex(m => new { m.Name })
+                med.HasIndex(m => new { m.UserId, m.Name })
+                    .IsUnique();
+                med.HasMany(m => m.Schedules)
+                    .WithOne()
+                    .HasForeignKey(s => s.MedicineId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<MedicineSchedule>(schedule =>
+            {
+                schedule.HasKey(s => s.Id);
+                schedule.Property(s => s.Time).IsRequired();
+                schedule.HasIndex(s => new { s.MedicineId, s.Time })
                     .IsUnique();
             });
 

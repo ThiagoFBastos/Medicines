@@ -58,6 +58,8 @@ namespace MedicinesTests
         [InlineData("/add 10")]
         [InlineData("/add 16:00")]
         [InlineData("/add")]
+        [InlineData("/add medicine 10 24:30")]
+        [InlineData("/add medicine 10 10:60")]
         [InlineData("")]
         public void AddCommandInvalidTest(string command)
         {
@@ -209,6 +211,11 @@ namespace MedicinesTests
         [InlineData("/schedule medicine")]
         [InlineData("/schedule 16:00")]
         [InlineData("/schedule")]
+        [InlineData("/schedule medicine 24:00")]
+        [InlineData("/schedule medicine 10:60")]
+        [InlineData("/schedule medicine 24:00 10:00")]
+        [InlineData("/schedule medicine 08:00 25:00")]
+        [InlineData("/schedule medicine 08:00 09:00 10:00")]
         [InlineData("")]
         public void ScheduleCommandInvalidTest(string command)
         {
@@ -239,20 +246,59 @@ namespace MedicinesTests
             Assert.Equal(schedule.Medicine, medicine);
             Assert.Equal(schedule.Hours, hours);
             Assert.Equal(schedule.Minutes, minutes);
+            Assert.Null(schedule.CurrentTime);
         }
 
+        [Theory]
+        [InlineData("medicine")]
+        [InlineData("moré3 thân1 õne2 wòrd3")]
+        public void ScheduleCommandWithCurrentTimeSuccessTest(string medicine)
+        {
+            var result = new CommandExtraction().Extract($"  /schedule  {medicine}  08:15   21:45 ");
+
+            Assert.Equal(new ScheduleCommand(medicine, 21, 45, new TimeOnly(8, 15)), result);
+        }
 
         [Theory]
-        [InlineData("/update 1medicine 30 10:00")]
-        [InlineData("/update medic$ine 30 10:00")]
-        [InlineData("/update medicine -30 10:00")]
-        [InlineData("/update medicine 30.5 10:00")]
-        [InlineData("/update medicine 30 10:0")]
-        [InlineData("/update medicine 30 1:00")]
-        [InlineData("/update medicine 30 10:00a")]
-        [InlineData("/update medicine 30 10:00:00")]
-        [InlineData("/update medicine 30 aa:bb")]
-        [InlineData("/update medicine 30")]
+        [InlineData("medicine", 0, 0)]
+        [InlineData("more than one word", 9, 5)]
+        [InlineData("moré3 thân1 õne2 wòrd3", 23, 59)]
+        public void AddAndRemoveTimeCommandSuccessTest(string medicine, int hours, int minutes)
+        {
+            var commandExtraction = new CommandExtraction();
+            string arguments = $"  {medicine}   {hours:D2}:{minutes:D2}  ";
+
+            Assert.Equal(new AddTimeCommand(medicine, hours, minutes), commandExtraction.Extract("/addtime" + arguments));
+            Assert.Equal(new RemoveTimeCommand(medicine, hours, minutes), commandExtraction.Extract("/removetime" + arguments));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData(" medicine")]
+        [InlineData(" 10:00")]
+        [InlineData("medicine 10:00")]
+        [InlineData(" 1medicine 10:00")]
+        [InlineData(" medic$ine 10:00")]
+        [InlineData(" medicine 1:00")]
+        [InlineData(" medicine 24:00")]
+        [InlineData(" medicine 10:60")]
+        [InlineData(" medicine 10:00 11:00")]
+        [InlineData(" medicine 10 10:00")]
+        public void AddAndRemoveTimeCommandInvalidTest(string arguments)
+        {
+            var commandExtraction = new CommandExtraction();
+
+            Assert.IsType<UnknownCommand>(commandExtraction.Extract("/addtime" + arguments));
+            Assert.IsType<UnknownCommand>(commandExtraction.Extract("/removetime" + arguments));
+        }
+
+        [Theory]
+        [InlineData("/update 1medicine 30")]
+        [InlineData("/update medic$ine 30")]
+        [InlineData("/update medicine -30")]
+        [InlineData("/update medicine 30.5")]
+        [InlineData("/update medicine 30a")]
+        [InlineData("/update medicine 30 10:00")]
         [InlineData("/update medicine 10:00")]
         [InlineData("/update medicine")]
         [InlineData("/update")]
@@ -267,16 +313,15 @@ namespace MedicinesTests
         }
 
         [Theory]
-        [InlineData("medicine", 30, 10, 0)]
-        [InlineData("more than one word", 0, 16, 30)]
-        [InlineData("more3 than1 one2 word3", 10, 16, 30)]
-        [InlineData("moré3 thân1 õne2 wòrd3", 5, 23, 59)]
-
-        public void UpdateCommandSuccessTest(string medicine, int pillsQuantity, int hours, int minutes)
+        [InlineData("medicine", 30)]
+        [InlineData("more than one word", 0)]
+        [InlineData("more3 than1 one2 word3", 10)]
+        [InlineData("moré3 thân1 õne2 wòrd3", 5)]
+        public void UpdateCommandSuccessTest(string medicine, int pillsQuantity)
         {
             var commandExtraction = new CommandExtraction();
 
-            string command = $"      /update   {medicine}   {pillsQuantity}   {hours:D2}:{minutes:D2}      ";
+            string command = $"      /update   {medicine}   {pillsQuantity}      ";
 
             var result = commandExtraction.Extract(command);
 
@@ -287,8 +332,6 @@ namespace MedicinesTests
             Assert.NotNull(update);
             Assert.Equal(update.Medicine, medicine);
             Assert.Equal(update.PillsQuantity, pillsQuantity);
-            Assert.Equal(update.Hours, hours);
-            Assert.Equal(update.Minutes, minutes);
         }
 
         [Theory]

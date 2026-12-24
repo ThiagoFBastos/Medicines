@@ -7,5 +7,5 @@ using System.Threading.Tasks;
 
 namespace Medicines.Commands
 {
-    public record ScheduleCommand(string Medicine, int Hours, int Minutes): Command;
+    public record ScheduleCommand(string Medicine, int Hours, int Minutes, TimeOnly? CurrentTime = null): Command;
 }

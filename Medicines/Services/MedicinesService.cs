@@ -2,7 +2,6 @@
 using Medicines.Interfaces;
 using Medicines.Models;
 using Medicines.Utils;
-using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,14 +15,28 @@ namespace Medicines.Services
     {
         private readonly IRepositoryManager _repositoryManager;
         private readonly ILogger<MedicinesService> _logger;
+        private readonly TimeProvider _timeProvider;
 
-        public MedicinesService(IRepositoryManager repositoryManager, ILogger<MedicinesService> logger)
+        public MedicinesService(IRepositoryManager repositoryManager, ILogger<MedicinesService> logger, TimeProvider? timeProvider = null)
         {
             _repositoryManager = repositoryManager;
             _logger = logger;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
-        public async Task<Result<bool, EMedicinesStatusCode>> AddMedicineAsync(string name, int pillsQuantity, DateTimeOffset scheduledTime, long userId)
+        /// <summary>Copy meant for display: pills left at <paramref name="now"/> and ordered schedules.</summary>
+        private static Medicine ToCurrentState(Medicine medicine, DateTimeOffset now) => new Medicine
+        {
+            Id = medicine.Id,
+            Name = medicine.Name,
+            PillsQuantity = medicine.RemainingPills(now),
+            PillsCountedAt = now,
+            UserId = medicine.UserId,
+            Schedules = medicine.Schedules.OrderBy(s => s.Time).ToList(),
+            RegisteredDate = TimeZoneInfo.ConvertTime(medicine.RegisteredDate, Medicine.TimeZone)
+        };
+
+        public async Task<Result<bool, EMedicinesStatusCode>> AddMedicineAsync(string name, int pillsQuantity, TimeOnly time, long userId)
         {
             try
             {
@@ -35,7 +48,17 @@ namespace Medicines.Services
                     return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_ALREADY_EXISTS);
                 }
 
-                var medicine = new Medicine { Name = name, PillsQuantity = pillsQuantity, UserId = userId, ScheduledTime = scheduledTime };
+                var now = _timeProvider.GetUtcNow();
+
+                var medicine = new Medicine
+                {
+                    Name = name,
+                    PillsQuantity = pillsQuantity,
+                    UserId = userId,
+                    RegisteredDate = now,
+                    PillsCountedAt = now,
+                    Schedules = [new MedicineSchedule { Time = time }]
+                };
 
                 if(!medicine.IsValid())
                 {
@@ -46,7 +69,7 @@ namespace Medicines.Services
                 _repositoryManager.MedicineRepository.AddMedicine(medicine);
                 await _repositoryManager.SaveAsync();
 
-                _logger.LogInformation($"The medicine {name} for user {userId} was added with {pillsQuantity} pills and {scheduledTime:HH:mm} schedule time");
+                _logger.LogInformation($"The medicine {name} for user {userId} was added with {pillsQuantity} pills and {time:HH:mm} schedule time");
 
                 return Result<bool, EMedicinesStatusCode>.Success(true);
             }
@@ -69,9 +92,7 @@ namespace Medicines.Services
                     return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_NOT_FOUND);
                 }
 
-                int days = (int)(DateTimeOffset.UtcNow - medicine.RegisteredDate).TotalDays;
-
-                medicine.PillsQuantity += Math.Max(0, days - medicine.PillsQuantity);
+                medicine.SettlePills(_timeProvider.GetUtcNow());
                 medicine.PillsQuantity += pillsQuantity;
 
                 if(!medicine.IsValid())
@@ -124,22 +145,12 @@ namespace Medicines.Services
         {
             try
             {
-                var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-
-                var now = DateTimeOffset.UtcNow;
+                var now = _timeProvider.GetUtcNow();
 
                 var medicines = await _repositoryManager.MedicineRepository
                         .GetAllMedicinesAsync(userId);
 
-                return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(medicines.Select(med => new Medicine
-                {
-                    Id = med.Id,
-                    Name = med.Name,
-                    PillsQuantity = Math.Max(0, med.PillsQuantity - (int)(now - med.RegisteredDate).TotalDays),
-                    ScheduledTime = TimeZoneInfo.ConvertTime(med.ScheduledTime, tz),
-                    UserId = med.UserId,
-                    RegisteredDate = TimeZoneInfo.ConvertTime(med.RegisteredDate, tz)
-                }).AsEnumerable());
+                return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(medicines.Select(med => ToCurrentState(med, now)).ToList());
             }
             catch(Exception ex)
             {
@@ -154,16 +165,7 @@ namespace Medicines.Services
             {
                 var medicine = await _repositoryManager.MedicineRepository.GetMedicineByIdAsync(id);
 
-                if (medicine is not null)
-                {
-                    var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-                    medicine.PillsQuantity -= (int)(DateTimeOffset.UtcNow - medicine.RegisteredDate).TotalDays;
-                    medicine.PillsQuantity = Math.Max(0, medicine.PillsQuantity);
-                    medicine.ScheduledTime = TimeZoneInfo.ConvertTime(medicine.ScheduledTime, tz);
-                    medicine.RegisteredDate = TimeZoneInfo.ConvertTime(medicine.RegisteredDate, tz);
-                }
-
-                return Result<Medicine?, EMedicinesStatusCode>.Success(medicine);
+                return Result<Medicine?, EMedicinesStatusCode>.Success(medicine is null ? null : ToCurrentState(medicine, _timeProvider.GetUtcNow()));
             }
             catch(Exception ex)
             {
@@ -178,16 +180,7 @@ namespace Medicines.Services
             {
                 var medicine = await _repositoryManager.MedicineRepository.GetMedicineByNameAsync(name, userId);
 
-                if (medicine is not null)
-                {
-                    var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-                    medicine.PillsQuantity -= (int)(DateTimeOffset.UtcNow - medicine.RegisteredDate).TotalDays;
-                    medicine.PillsQuantity = Math.Max(0, medicine.PillsQuantity);
-                    medicine.ScheduledTime = TimeZoneInfo.ConvertTime(medicine.ScheduledTime, tz);
-                    medicine.RegisteredDate = TimeZoneInfo.ConvertTime(medicine.RegisteredDate, tz);
-                }
-
-                return Result<Medicine?, EMedicinesStatusCode>.Success(medicine);
+                return Result<Medicine?, EMedicinesStatusCode>.Success(medicine is null ? null : ToCurrentState(medicine, _timeProvider.GetUtcNow()));
             }
             catch (Exception ex)
             {
@@ -196,7 +189,7 @@ namespace Medicines.Services
             }
         }
 
-        public async Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineAsync(string name, int pillsQuantity, DateTimeOffset scheduledTime, long userId)
+        public async Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineAsync(string name, int pillsQuantity, long userId)
         {
             try
             {
@@ -208,8 +201,8 @@ namespace Medicines.Services
                     return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_NOT_FOUND);
                 }
 
-                medicine.PillsQuantity = pillsQuantity + (int)(DateTimeOffset.UtcNow - medicine.RegisteredDate).TotalDays;
-                medicine.ScheduledTime = scheduledTime;
+                medicine.PillsQuantity = pillsQuantity;
+                medicine.PillsCountedAt = _timeProvider.GetUtcNow();
 
                 if (!medicine.IsValid())
                 {
@@ -220,7 +213,7 @@ namespace Medicines.Services
                 _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
                 await _repositoryManager.SaveAsync();
 
-                _logger.LogInformation($"The medicine {name} for user {userId} was updated to {pillsQuantity} pills and scheduled time {scheduledTime:HH:mm}");
+                _logger.LogInformation($"The medicine {name} for user {userId} was updated to {pillsQuantity} pills");
 
                 return Result<bool, EMedicinesStatusCode>.Success(true);
             }
@@ -231,7 +224,7 @@ namespace Medicines.Services
             }
         }
 
-        public async Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineScheduledTime(string name, DateTimeOffset scheduledTime, long userId)
+        public async Task<Result<bool, EMedicinesStatusCode>> AddMedicineTimeAsync(string name, TimeOnly time, long userId)
         {
             try
             {
@@ -243,88 +236,159 @@ namespace Medicines.Services
                     return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_NOT_FOUND);
                 }
 
-                medicine.ScheduledTime = scheduledTime;
-
-                if (!medicine.IsValid())
+                if (medicine.Schedules.Any(s => s.Time == time))
                 {
-                    _logger.LogInformation($"The medicine {name} for user {userId} isn't valid");
-                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_DATA_INVALID);
+                    _logger.LogInformation($"The medicine {name} for user {userId} already has the time {time:HH:mm}");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_ALREADY_EXISTS);
                 }
 
+                medicine.SettlePills(_timeProvider.GetUtcNow());
+
+                // UpdateMedicine attaches the loaded schedules, so it must run before adding or deleting one
                 _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
+                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = time });
                 await _repositoryManager.SaveAsync();
 
-                _logger.LogInformation($"The scheduled time for medicine {name} for user {userId} was updated to {scheduledTime:HH:mm}");
+                _logger.LogInformation($"The time {time:HH:mm} was added to the medicine {name} for user {userId}");
 
                 return Result<bool, EMedicinesStatusCode>.Success(true);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"An error occurred while updating the scheduled time of the medicine {name} for user {userId}");
+                _logger.LogError(ex, $"An error occurred while adding a time to the medicine {name} for user {userId}");
+                return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_UPDATE_ERROR);
+            }
+        }
+
+        public async Task<Result<bool, EMedicinesStatusCode>> RemoveMedicineTimeAsync(string name, TimeOnly time, long userId)
+        {
+            try
+            {
+                var medicine = await _repositoryManager.MedicineRepository.GetMedicineByNameAsync(name, userId);
+
+                if (medicine is null)
+                {
+                    _logger.LogInformation($"The medicine {name} for user {userId} wasn't found");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_NOT_FOUND);
+                }
+
+                var schedule = medicine.Schedules.FirstOrDefault(s => s.Time == time);
+
+                if (schedule is null)
+                {
+                    _logger.LogInformation($"The medicine {name} for user {userId} doesn't have the time {time:HH:mm}");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_NOT_FOUND);
+                }
+
+                if (medicine.Schedules.Count == 1)
+                {
+                    _logger.LogInformation($"The medicine {name} for user {userId} must keep at least one time");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_LAST_ONE);
+                }
+
+                medicine.SettlePills(_timeProvider.GetUtcNow());
+
+                // UpdateMedicine attaches the loaded schedules, so it must run before adding or deleting one
+                _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
+                _repositoryManager.MedicineScheduleRepository.DeleteSchedule(schedule);
+                await _repositoryManager.SaveAsync();
+
+                _logger.LogInformation($"The time {time:HH:mm} was removed from the medicine {name} for user {userId}");
+
+                return Result<bool, EMedicinesStatusCode>.Success(true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"An error occurred while removing a time from the medicine {name} for user {userId}");
+                return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_UPDATE_ERROR);
+            }
+        }
+
+        public async Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineScheduledTime(string name, TimeOnly? currentTime, TimeOnly newTime, long userId)
+        {
+            try
+            {
+                var medicine = await _repositoryManager.MedicineRepository.GetMedicineByNameAsync(name, userId);
+
+                if (medicine is null)
+                {
+                    _logger.LogInformation($"The medicine {name} for user {userId} wasn't found");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_NOT_FOUND);
+                }
+
+                if (currentTime is null && medicine.Schedules.Count > 1)
+                {
+                    _logger.LogInformation($"The medicine {name} for user {userId} has more than one time and none was chosen");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_AMBIGUOUS);
+                }
+
+                var schedule = currentTime is null
+                    ? medicine.Schedules.FirstOrDefault()
+                    : medicine.Schedules.FirstOrDefault(s => s.Time == currentTime);
+
+                if (schedule is null)
+                {
+                    _logger.LogInformation($"The medicine {name} for user {userId} doesn't have the time {currentTime:HH:mm}");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_NOT_FOUND);
+                }
+
+                if (medicine.Schedules.Any(s => s.Time == newTime))
+                {
+                    _logger.LogInformation($"The medicine {name} for user {userId} already has the time {newTime:HH:mm}");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_ALREADY_EXISTS);
+                }
+
+                medicine.SettlePills(_timeProvider.GetUtcNow());
+
+                // UpdateMedicine attaches the loaded schedules, so it must run before adding or deleting one
+                _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
+                _repositoryManager.MedicineScheduleRepository.DeleteSchedule(schedule);
+                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = newTime });
+                await _repositoryManager.SaveAsync();
+
+                _logger.LogInformation($"The time {schedule.Time:HH:mm} of the medicine {name} for user {userId} was changed to {newTime:HH:mm}");
+
+                return Result<bool, EMedicinesStatusCode>.Success(true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"An error occurred while changing a time of the medicine {name} for user {userId}");
                 return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_UPDATE_ERROR);
             }
         }
 
         public async Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesWithFewPills(long userId)
         {
-            try
-            {
-                var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+            var result = await GetAllMedicinesAsync(userId);
 
-                var now = DateTimeOffset.UtcNow;
+            if (!result.IsSuccess)
+                return result;
 
-                return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(await _repositoryManager.MedicineRepository
-                        .FindByCondition(med => med.UserId == userId 
-                        && med.PillsQuantity - (int)(now - med.RegisteredDate).TotalDays <= 20
-                        && ((int)now.TimeOfDay.TotalHours) % 6 == 0)
-                        .Select(med => new Medicine
-                        {
-                            Id = med.Id,
-                            Name = med.Name,
-                            PillsQuantity = Math.Max(0, med.PillsQuantity - (int)(now - med.RegisteredDate).TotalDays),
-                            ScheduledTime = TimeZoneInfo.ConvertTime(med.ScheduledTime, tz),
-                            UserId = med.UserId,
-                            RegisteredDate = TimeZoneInfo.ConvertTime(med.RegisteredDate, tz)
-                        })
-                        .ToListAsync()
-                        .ContinueWith(task => task.Result.AsEnumerable()));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, $"An error occurred while retrieving the medicines with few pills for user {userId}");
-                return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_LIST_ERROR);
-            }
+            bool isTimeToNotify = _timeProvider.GetUtcNow().Hour % 6 == 0;
+
+            return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(
+                result.Value!.Where(med => isTimeToNotify && med.PillsQuantity <= 20).ToList());
         }
 
         public async Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesToTakeTodayAsync(long userId)
         {
-            try
-            {
-                var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+            var result = await GetAllMedicinesAsync(userId);
 
-                var now = DateTimeOffset.UtcNow;
+            if (!result.IsSuccess)
+                return result;
 
-                return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(await _repositoryManager.MedicineRepository
-                       .FindByCondition(med => med.UserId == userId && med.ScheduledTime.TimeOfDay >= now.TimeOfDay
-                       && (med.ScheduledTime.TimeOfDay - now.TimeOfDay).TotalHours <= 2
-                       && (med.ScheduledTime.TimeOfDay - now.TimeOfDay).TotalMinutes % 30 == 0)
-                       .Select(med => new Medicine
-                       {
-                           Id = med.Id,
-                           Name = med.Name,
-                           PillsQuantity = Math.Max(0, med.PillsQuantity - (int)(now - med.RegisteredDate).TotalDays),
-                           ScheduledTime = TimeZoneInfo.ConvertTime(med.ScheduledTime, tz),
-                           UserId = med.UserId,
-                           RegisteredDate = TimeZoneInfo.ConvertTime(med.RegisteredDate, tz)
-                       })
-                       .ToListAsync()
-                       .ContinueWith(task => task.Result.AsEnumerable()));
-            }
-            catch (Exception ex)
+            var localNow = TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), Medicine.TimeZone);
+            int nowInMinutes = localNow.Hour * 60 + localNow.Minute;
+
+            bool IsUpcoming(TimeOnly time)
             {
-                _logger.LogError(ex, $"An error occurred while retrieving the medicines to take today for user {userId}");
-                return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_LIST_ERROR);
+                int minutesLeft = time.Hour * 60 + time.Minute - nowInMinutes;
+
+                return minutesLeft >= 0 && minutesLeft <= 120 && minutesLeft % 30 == 0;
             }
+
+            return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(
+                result.Value!.Where(med => med.Schedules.Any(s => IsUpcoming(s.Time))).ToList());
         }
     }
 }

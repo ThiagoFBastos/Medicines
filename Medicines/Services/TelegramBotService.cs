@@ -39,6 +39,9 @@ namespace Medicines.Services
             _commandExtraction = commandExtraction;
         }
 
+        private static string FormatTimes(Medicine? medicine)
+            => string.Join(", ", medicine?.Schedules.Select(s => s.Time.ToString("HH:mm")) ?? []);
+
         private async Task Help(Chat chat, UpdateType type, HelpCommand helpCommand)
         {
             await _bot.SendHtml(chat, """
@@ -50,8 +53,10 @@ namespace Medicines.Services
             • <b>/lookup [remédio]</b> - Procura por um remédio específico.
             • <b>/list</b> - Exibe a lista de remédios.
             • <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente.
-            • <b>/schedule [remédio] [horário]</b> - Atualiza o horário de um remédio existente.
-            • <b>/update [remédio] [quantidade] [horário]</b> - Atualiza a quantidade e o horário de um remédio existente.
+            • <b>/addtime [remédio] [horário]</b> - Adiciona mais um horário a um remédio existente.
+            • <b>/removetime [remédio] [horário]</b> - Remove um dos horários de um remédio existente.
+            • <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um.
+            • <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente.
             • <b>/help</b> - Exibe esta mensagem de ajuda.
             """);
         }
@@ -111,9 +116,9 @@ namespace Medicines.Services
             int quantity = addCommand.PillsQuantity;
             int hours = addCommand.Hours;
             int minutes = addCommand.Minutes;
-            var scheduledTime = new DateTimeOffset(DateTimeOffset.UtcNow.Date, TimeSpan.FromHours(-3)) + new TimeSpan(hours, minutes, 0);
+            var scheduledTime = new TimeOnly(hours, minutes);
 
-            var addResult = await _medicinesService.AddMedicineAsync(medicine, quantity, scheduledTime.ToUniversalTime(), msg.From!.Id);
+            var addResult = await _medicinesService.AddMedicineAsync(medicine, quantity, scheduledTime, msg.From!.Id);
 
             if(addResult.IsSuccess)
             {
@@ -191,7 +196,7 @@ namespace Medicines.Services
                     {username}, você procurou pelo remédio {medicine}:
                     • <b>Nome:</b> {medicineInfo?.Name}
                     • <b>Quantidade:</b> {medicineInfo?.PillsQuantity}
-                    • <b>Horário:</b> {medicineInfo?.ScheduledTime:HH:mm}
+                    • <b>Horários:</b> {FormatTimes(medicineInfo)}
                 """);
             }
             else
@@ -230,7 +235,7 @@ namespace Medicines.Services
                     $"""
                   • <b>Nome</b>: {med.Name}
                   • <b>Quantidade</b>: {med.PillsQuantity}
-                  • <b>Horário</b>: {med.ScheduledTime:HH:mm}
+                  • <b>Horários</b>: {FormatTimes(med)}
                 """
                 ).ToList();
 
@@ -306,9 +311,9 @@ namespace Medicines.Services
             string medicine = scheduleCommand.Medicine;
             int hours = scheduleCommand.Hours;
             int minutes = scheduleCommand.Minutes;
-            var scheduledTime = new DateTimeOffset(DateTimeOffset.UtcNow.Date, TimeSpan.FromHours(-3)) + new TimeSpan(hours, minutes, 0);
+            var scheduledTime = new TimeOnly(hours, minutes);
 
-            var updateScheduleResult = await _medicinesService.UpdateMedicineScheduledTime(medicine, scheduledTime.ToUniversalTime(), msg.From!.Id);
+            var updateScheduleResult = await _medicinesService.UpdateMedicineScheduledTime(medicine, scheduleCommand.CurrentTime, scheduledTime, msg.From!.Id);
 
             if (updateScheduleResult.IsSuccess)
             {
@@ -317,6 +322,76 @@ namespace Medicines.Services
             else
             {
                 var errorDetails = MedicinesStatusCodeTranslator.TranslateStatusCode(updateScheduleResult.Error, medicine);
+                await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
+            }
+        }
+
+        private async Task AddTimeAsync(Message msg, UpdateType type, AddTimeCommand addTimeCommand)
+        {
+            if (msg is null)
+                return;
+
+            var result = await _userService.GetUserByUserIdAsync(msg.From!.Id);
+
+            if (!result.IsSuccess)
+            {
+                var errorDetails = UserStatusCodeTranslator.TranslateUserStatusCode(result.Error);
+
+                await _bot.SendMessage(msg.Chat, $"Ocorreu um erro ao recuperar as informações do usuário com id {msg.From.Id}\nMotivo: {errorDetails}");
+                return;
+            }
+
+            var user = result.Value;
+
+            var username = user?.Username ?? "Usuário";
+
+            string medicine = addTimeCommand.Medicine;
+            var time = new TimeOnly(addTimeCommand.Hours, addTimeCommand.Minutes);
+
+            var addTimeResult = await _medicinesService.AddMedicineTimeAsync(medicine, time, msg.From.Id);
+
+            if (addTimeResult.IsSuccess)
+            {
+                await _bot.SendMessage(msg.Chat, $"{username}, você adicionou o horário {time:HH:mm} ao remédio {medicine}");
+            }
+            else
+            {
+                var errorDetails = MedicinesStatusCodeTranslator.TranslateStatusCode(addTimeResult.Error, medicine);
+                await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
+            }
+        }
+
+        private async Task RemoveTimeAsync(Message msg, UpdateType type, RemoveTimeCommand removeTimeCommand)
+        {
+            if (msg is null)
+                return;
+
+            var result = await _userService.GetUserByUserIdAsync(msg.From!.Id);
+
+            if (!result.IsSuccess)
+            {
+                var errorDetails = UserStatusCodeTranslator.TranslateUserStatusCode(result.Error);
+
+                await _bot.SendMessage(msg.Chat, $"Ocorreu um erro ao recuperar as informações do usuário com id {msg.From.Id}\nMotivo: {errorDetails}");
+                return;
+            }
+
+            var user = result.Value;
+
+            var username = user?.Username ?? "Usuário";
+
+            string medicine = removeTimeCommand.Medicine;
+            var time = new TimeOnly(removeTimeCommand.Hours, removeTimeCommand.Minutes);
+
+            var removeTimeResult = await _medicinesService.RemoveMedicineTimeAsync(medicine, time, msg.From.Id);
+
+            if (removeTimeResult.IsSuccess)
+            {
+                await _bot.SendMessage(msg.Chat, $"{username}, você removeu o horário {time:HH:mm} do remédio {medicine}");
+            }
+            else
+            {
+                var errorDetails = MedicinesStatusCodeTranslator.TranslateStatusCode(removeTimeResult.Error, medicine);
                 await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
             }
         }
@@ -342,16 +417,12 @@ namespace Medicines.Services
 
             string medicine = updateCommand.Medicine;
             int pillsQuantity = updateCommand.PillsQuantity;
-            int hours = updateCommand.Hours;
-            int minutes = updateCommand.Minutes;
 
-            var scheduledTime = new DateTimeOffset(DateTimeOffset.UtcNow.Date, TimeSpan.FromHours(-3)) + new TimeSpan(hours, minutes, 0);
-
-            var updateResult = await _medicinesService.UpdateMedicineAsync(medicine, pillsQuantity, scheduledTime.ToUniversalTime(), msg.From!.Id);
+            var updateResult = await _medicinesService.UpdateMedicineAsync(medicine, pillsQuantity, msg.From!.Id);
 
             if (updateResult.IsSuccess)
             {
-                await _bot.SendMessage(msg.Chat, $"{username}, o remédio {medicine} foi atualizado com quantidade {pillsQuantity} e horário {scheduledTime:HH:mm}");
+                await _bot.SendMessage(msg.Chat, $"{username}, o remédio {medicine} foi atualizado com quantidade {pillsQuantity}");
             }
             else
             {
@@ -385,6 +456,8 @@ namespace Medicines.Services
                     ListCommand list => ListAsync(msg, type, list),
                     PillsCommand pills => PillsAsync(msg, type, pills),
                     ScheduleCommand schedule => ScheduleAsync(msg, type, schedule),
+                    AddTimeCommand addTime => AddTimeAsync(msg, type, addTime),
+                    RemoveTimeCommand removeTime => RemoveTimeAsync(msg, type, removeTime),
                     UpdateCommand update => UpdateAsync(msg, type, update),
                     HelpCommand help => Help(msg.Chat, type, help),
                     _ => Help(msg.Chat, type, new HelpCommand())

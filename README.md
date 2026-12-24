@@ -31,8 +31,10 @@
 - <b>/lookup [remédio]</b> - Procura por um remédio específico. <br>
 - <b>/list</b> - Exibe a lista de remédios. <br>
 - <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente. <br>
-- <b>/schedule [remédio] [horário]</b> - Atualiza o horário de um remédio existente. <br>
-- <b>/update [remédio] [quantidade] [horário]</b> - Atualiza a quantidade e o horário de um remédio existente. <br>
+- <b>/addtime [remédio] [horário]</b> - Adiciona mais um horário a um remédio existente. <br>
+- <b>/removetime [remédio] [horário]</b> - Remove um dos horários de um remédio existente. <br>
+- <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um. <br>
+- <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. <br>
 - <b>/help</b> - Exibe esta mensagem de ajuda. <br>
 <br>
 Obs: the bot talks with the user in portuguese
@@ -45,8 +47,11 @@ Obs: the bot talks with the user in portuguese
 - <b>/lookup dipirona</b>
 - <b>/list</b>
 - <b>/pills dipirona 5</b>
+- <b>/addtime dipirona 20:00</b>
+- <b>/removetime dipirona 20:00</b>
 - <b>/schedule dipirona 13:00</b>
-- <b>/update dipirona 30 16:00</b>
+- <b>/schedule dipirona 13:00 14:00</b>
+- <b>/update dipirona 30</b>
 - <b>/help</b>
 
 <h3>Prerequisites</h3>

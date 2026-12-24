@@ -24,14 +24,19 @@ namespace Medicines.Repository
         public void UpdateMedicine(Medicine medicine) => Update(medicine);
 
         public Task<Medicine?> GetMedicineByIdAsync(Guid id)
-            => FindByCondition(med => med.Id == id).FirstOrDefaultAsync();
+            => FindByCondition(med => med.Id == id)
+               .Include(med => med.Schedules)
+               .FirstOrDefaultAsync();
 
         public Task<Medicine?> GetMedicineByNameAsync(string name, long userId)
             => FindByCondition(med => med.Name.ToLower() == name.ToLower() && med.UserId == userId)
+               .Include(med => med.Schedules)
                .FirstOrDefaultAsync();
 
         public Task<IEnumerable<Medicine>> GetAllMedicinesAsync(long userId)
-            => FindByCondition(med => med.UserId == userId).ToListAsync()
+            => FindByCondition(med => med.UserId == userId)
+               .Include(med => med.Schedules)
+               .ToListAsync()
                .ContinueWith(task => task.Result.AsEnumerable());
     }
 }

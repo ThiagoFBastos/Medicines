@@ -32,13 +32,13 @@ namespace Medicines.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset>("PillsCountedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("PillsQuantity")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("RegisteredDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset>("ScheduledTime")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("UserId")
@@ -46,10 +46,30 @@ namespace Medicines.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("UserId", "Name")
                         .IsUnique();
 
                     b.ToTable("medicines");
+                });
+
+            modelBuilder.Entity("Medicines.Models.MedicineSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MedicineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly>("Time")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicineId", "Time")
+                        .IsUnique();
+
+                    b.ToTable("medicine_schedules");
                 });
 
             modelBuilder.Entity("Medicines.Models.User", b =>
@@ -74,6 +94,20 @@ namespace Medicines.Migrations
                         .IsUnique();
 
                     b.ToTable("users");
+                });
+
+            modelBuilder.Entity("Medicines.Models.MedicineSchedule", b =>
+                {
+                    b.HasOne("Medicines.Models.Medicine", null)
+                        .WithMany("Schedules")
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Medicines.Models.Medicine", b =>
+                {
+                    b.Navigation("Schedules");
                 });
 #pragma warning restore 612, 618
         }

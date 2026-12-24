@@ -22,6 +22,10 @@ namespace Medicines.Utils
                 EMedicinesStatusCode.MEDICINE_NOT_FOUND => $"Remédio {name} não encontrado.",
                 EMedicinesStatusCode.MEDICINE_LIST_ERROR => $"Erro ao listar os remédios.",
                 EMedicinesStatusCode.MEDICINE_GET_ERROR => $"Erro ao obter o remédio {name}.",
+                EMedicinesStatusCode.SCHEDULE_ALREADY_EXISTS => $"O remédio {name} já possui esse horário.",
+                EMedicinesStatusCode.SCHEDULE_NOT_FOUND => $"O remédio {name} não possui esse horário.",
+                EMedicinesStatusCode.SCHEDULE_LAST_ONE => $"Esse é o único horário do remédio {name}. Use /schedule para trocá-lo ou /remove para remover o remédio.",
+                EMedicinesStatusCode.SCHEDULE_AMBIGUOUS => $"O remédio {name} possui mais de um horário. Informe qual deseja trocar: /schedule {name} [horário atual] [novo horário]",
                 _ => "Código de status desconhecido."
             };
         }
