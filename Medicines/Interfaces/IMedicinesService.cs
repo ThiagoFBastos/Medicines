@@ -21,7 +21,5 @@ namespace Medicines.Interfaces
         Task<Result<bool, EMedicinesStatusCode>> RemoveMedicineTimeAsync(string name, TimeOnly time, long userId);
         Task<Result<bool, EMedicinesStatusCode>> UpdateMedicineScheduledTime(string name, TimeOnly? currentTime, TimeOnly newTime, long userId);
         Task<Result<bool, EMedicinesStatusCode>> DeleteMedicineAsync(string name, long userId);
-        Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesWithFewPills(long userId);
-        Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesToTakeTodayAsync(long userId);
     }
 }

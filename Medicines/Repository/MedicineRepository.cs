@@ -38,5 +38,14 @@ namespace Medicines.Repository
                .Include(med => med.Schedules)
                .ToListAsync()
                .ContinueWith(task => task.Result.AsEnumerable());
+
+        public async Task<IEnumerable<Medicine>> GetMedicinesScheduledBetweenAsync(TimeOnly from, TimeOnly to)
+        {
+            var medicines = from <= to
+                ? FindByCondition(med => med.Schedules.Any(s => s.Time >= from && s.Time <= to))
+                : FindByCondition(med => med.Schedules.Any(s => s.Time >= from || s.Time <= to));
+
+            return await medicines.Include(med => med.Schedules).ToListAsync();
+        }
     }
 }

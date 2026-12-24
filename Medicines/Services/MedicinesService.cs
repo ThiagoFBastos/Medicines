@@ -57,7 +57,7 @@ namespace Medicines.Services
                     UserId = userId,
                     RegisteredDate = now,
                     PillsCountedAt = now,
-                    Schedules = [new MedicineSchedule { Time = time }]
+                    Schedules = [new MedicineSchedule { Time = time, RemindedUntil = now }]
                 };
 
                 if(!medicine.IsValid())
@@ -242,11 +242,13 @@ namespace Medicines.Services
                     return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_ALREADY_EXISTS);
                 }
 
-                medicine.SettlePills(_timeProvider.GetUtcNow());
+                var now = _timeProvider.GetUtcNow();
+
+                medicine.SettlePills(now);
 
                 // UpdateMedicine attaches the loaded schedules, so it must run before adding or deleting one
                 _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
-                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = time });
+                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = time, RemindedUntil = now });
                 await _repositoryManager.SaveAsync();
 
                 _logger.LogInformation($"The time {time:HH:mm} was added to the medicine {name} for user {userId}");
@@ -338,12 +340,14 @@ namespace Medicines.Services
                     return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.SCHEDULE_ALREADY_EXISTS);
                 }
 
-                medicine.SettlePills(_timeProvider.GetUtcNow());
+                var now = _timeProvider.GetUtcNow();
+
+                medicine.SettlePills(now);
 
                 // UpdateMedicine attaches the loaded schedules, so it must run before adding or deleting one
                 _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
                 _repositoryManager.MedicineScheduleRepository.DeleteSchedule(schedule);
-                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = newTime });
+                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = newTime, RemindedUntil = now });
                 await _repositoryManager.SaveAsync();
 
                 _logger.LogInformation($"The time {schedule.Time:HH:mm} of the medicine {name} for user {userId} was changed to {newTime:HH:mm}");
@@ -355,40 +359,6 @@ namespace Medicines.Services
                 _logger.LogError(ex, $"An error occurred while changing a time of the medicine {name} for user {userId}");
                 return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_UPDATE_ERROR);
             }
-        }
-
-        public async Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesWithFewPills(long userId)
-        {
-            var result = await GetAllMedicinesAsync(userId);
-
-            if (!result.IsSuccess)
-                return result;
-
-            bool isTimeToNotify = _timeProvider.GetUtcNow().Hour % 6 == 0;
-
-            return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(
-                result.Value!.Where(med => isTimeToNotify && med.PillsQuantity <= 20).ToList());
-        }
-
-        public async Task<Result<IEnumerable<Medicine>, EMedicinesStatusCode>> GetMedicinesToTakeTodayAsync(long userId)
-        {
-            var result = await GetAllMedicinesAsync(userId);
-
-            if (!result.IsSuccess)
-                return result;
-
-            var localNow = TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), Medicine.TimeZone);
-            int nowInMinutes = localNow.Hour * 60 + localNow.Minute;
-
-            bool IsUpcoming(TimeOnly time)
-            {
-                int minutesLeft = time.Hour * 60 + time.Minute - nowInMinutes;
-
-                return minutesLeft >= 0 && minutesLeft <= 120 && minutesLeft % 30 == 0;
-            }
-
-            return Result<IEnumerable<Medicine>, EMedicinesStatusCode>.Success(
-                result.Value!.Where(med => med.Schedules.Any(s => IsUpcoming(s.Time))).ToList());
         }
     }
 }

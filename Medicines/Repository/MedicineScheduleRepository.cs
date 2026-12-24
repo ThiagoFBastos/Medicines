@@ -13,6 +13,8 @@ namespace Medicines.Repository
 
         public void AddSchedule(MedicineSchedule schedule) => Add(schedule);
 
+        public void UpdateSchedule(MedicineSchedule schedule) => Update(schedule);
+
         public void DeleteSchedule(MedicineSchedule schedule) => Delete(schedule);
     }
 }

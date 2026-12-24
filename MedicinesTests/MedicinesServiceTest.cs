@@ -741,47 +741,5 @@ namespace MedicinesTests
 
             medicineRepository.VerifyAll();
         }
-
-        [Fact]
-        public async Task GetMedicinesWithFewPillListErrorTest()
-        {
-            const long userId = 1;
-
-            var medicineRepository = new Mock<IMedicineRepository>();
-
-            medicineRepository.Setup(m => m.GetAllMedicinesAsync(It.IsAny<long>()))
-                              .ThrowsAsync(new Exception());
-
-            _repositoryManager.SetupGet(r => r.MedicineRepository)
-                              .Returns(medicineRepository.Object);
-
-            var result = await _mediicinesService.GetMedicinesWithFewPills(userId);
-
-            Assert.False(result.IsSuccess);
-            Assert.Equal(EMedicinesStatusCode.MEDICINE_LIST_ERROR, result.Error);
-
-            medicineRepository.VerifyAll();
-        }
-
-        [Fact]
-        public async Task GetMedicinesToTakeTodayAsyncListErrorTest()
-        {
-            const long userId = 1;
-
-            var medicineRepository = new Mock<IMedicineRepository>();
-
-            medicineRepository.Setup(m => m.GetAllMedicinesAsync(It.IsAny<long>()))
-                              .ThrowsAsync(new Exception());
-
-            _repositoryManager.SetupGet(r => r.MedicineRepository)
-                              .Returns(medicineRepository.Object);
-
-            var result = await _mediicinesService.GetMedicinesToTakeTodayAsync(userId);
-
-            Assert.False(result.IsSuccess);
-            Assert.Equal(EMedicinesStatusCode.MEDICINE_LIST_ERROR, result.Error);
-
-            medicineRepository.VerifyAll();
-        }
     }
 }

@@ -34,5 +34,9 @@ namespace Medicines.Extensions
 
         public static void ConfigureCommandExtractionService(this IServiceCollection services)
             => services.AddScoped<ICommandExtraction, CommandExtraction>();
+
+        public static void ConfigureReminderService(this IServiceCollection services)
+            => services.AddSingleton<IReminderSender, TelegramReminderSender>()
+                       .AddScoped<IReminderService, ReminderService>();
     }
 }

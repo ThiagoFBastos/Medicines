@@ -61,6 +61,9 @@ namespace Medicines.Migrations
                     b.Property<Guid>("MedicineId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset>("RemindedUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<TimeOnly>("Time")
                         .HasColumnType("time without time zone");
 

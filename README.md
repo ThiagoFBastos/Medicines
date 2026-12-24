@@ -37,6 +37,8 @@
 - <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. <br>
 - <b>/help</b> - Exibe esta mensagem de ajuda. <br>
 <br>
+O bot envia um lembrete em cada horário cadastrado (horário de São Paulo), uma única vez por dose. <br>
+<br>
 Obs: the bot talks with the user in portuguese
 
 <h3> Examples</h3>

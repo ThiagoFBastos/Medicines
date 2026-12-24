@@ -66,6 +66,17 @@ namespace MedicinesTests
         }
 
         [Fact]
+        public async Task AddMedicineDoesNotRemindPastDosesTest()
+        {
+            _medicines.Setup(m => m.GetMedicineByNameAsync(Name, UserId)).ReturnsAsync((Medicine?)null);
+
+            var result = await CreateService().AddMedicineAsync(Name, 30, Morning, UserId);
+
+            Assert.True(result.IsSuccess);
+            _medicines.Verify(m => m.AddMedicine(It.Is<Medicine>(med => med.Schedules.Single().RemindedUntil == Noon)), Times.Once);
+        }
+
+        [Fact]
         public async Task AddTimeSuccessTest()
         {
             var medicine = SetupMedicine(Morning);
@@ -76,7 +87,7 @@ namespace MedicinesTests
             Assert.Equal(29, medicine.PillsQuantity);
             Assert.Equal(Noon, medicine.PillsCountedAt);
             _medicines.Verify(m => m.UpdateMedicine(medicine), Times.Once);
-            _schedules.Verify(m => m.AddSchedule(It.Is<MedicineSchedule>(s => s.MedicineId == medicine.Id && s.Time == Night)), Times.Once);
+            _schedules.Verify(m => m.AddSchedule(It.Is<MedicineSchedule>(s => s.MedicineId == medicine.Id && s.Time == Night && s.RemindedUntil == Noon)), Times.Once);
             _manager.Verify(m => m.SaveAsync(), Times.Once);
         }
 
@@ -143,7 +154,7 @@ namespace MedicinesTests
             Assert.True(result.IsSuccess);
             Assert.Equal(informCurrentTime ? 28 : 29, medicine.PillsQuantity);
             _schedules.Verify(m => m.DeleteSchedule(changed), Times.Once);
-            _schedules.Verify(m => m.AddSchedule(It.Is<MedicineSchedule>(s => s.MedicineId == medicine.Id && s.Time == Other)), Times.Once);
+            _schedules.Verify(m => m.AddSchedule(It.Is<MedicineSchedule>(s => s.MedicineId == medicine.Id && s.Time == Other && s.RemindedUntil == Noon)), Times.Once);
             _manager.Verify(m => m.SaveAsync(), Times.Once);
         }
 
@@ -239,41 +250,6 @@ namespace MedicinesTests
 
             Assert.Equal([Morning, Night], result.Value!.Schedules.Select(s => s.Time));
             Assert.Equal(28, result.Value.PillsQuantity);
-        }
-
-        [Theory]
-        [InlineData(18, 1)]
-        [InlineData(19, 0)]
-        public async Task GetMedicinesWithFewPillsTest(int utcHour, int expectedCount)
-        {
-            var few = CreateMedicine(Morning);
-            few.PillsQuantity = 20;
-            var many = CreateMedicine(Morning);
-            many.PillsQuantity = 60;
-            _medicines.Setup(m => m.GetAllMedicinesAsync(UserId)).ReturnsAsync([few, many]);
-
-            var result = await CreateService(new DateTimeOffset(2026, 5, 10, utcHour, 0, 0, TimeSpan.Zero)).GetMedicinesWithFewPills(UserId);
-
-            Assert.True(result.IsSuccess);
-            Assert.Equal(expectedCount, result.Value!.Count());
-            Assert.All(result.Value!, m => Assert.Equal(few.Id, m.Id));
-        }
-
-        [Theory]
-        [InlineData(12, 0, true)]
-        [InlineData(13, 30, true)]
-        [InlineData(14, 0, true)]
-        [InlineData(13, 10, false)]
-        [InlineData(14, 30, false)]
-        [InlineData(11, 30, false)]
-        public async Task GetMedicinesToTakeTodayConsidersAnyTimeTest(int hours, int minutes, bool expected)
-        {
-            _medicines.Setup(m => m.GetAllMedicinesAsync(UserId)).ReturnsAsync([CreateMedicine(Morning, new TimeOnly(hours, minutes))]);
-
-            var result = await CreateService().GetMedicinesToTakeTodayAsync(UserId);
-
-            Assert.True(result.IsSuccess);
-            Assert.Equal(expected, result.Value!.Any());
         }
     }
 }
