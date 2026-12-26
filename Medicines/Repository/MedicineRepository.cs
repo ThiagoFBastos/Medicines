@@ -47,5 +47,14 @@ namespace Medicines.Repository
 
             return await medicines.Include(med => med.Schedules).ToListAsync();
         }
+
+        public async Task<IEnumerable<Medicine>> GetMedicinesNotStockAlertedSinceAsync(DateTimeOffset since)
+            => await FindByCondition(med => med.StockAlertedAt == null || med.StockAlertedAt <= since)
+                     .Include(med => med.Schedules)
+                     .ToListAsync();
+
+        public Task SetStockAlertedAtAsync(Guid id, DateTimeOffset? value)
+            => FindByCondition(med => med.Id == id)
+               .ExecuteUpdateAsync(set => set.SetProperty(med => med.StockAlertedAt, value));
     }
 }

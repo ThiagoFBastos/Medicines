@@ -38,6 +38,7 @@
 - <b>/help</b> - Exibe esta mensagem de ajuda. <br>
 <br>
 O bot envia um lembrete em cada horário cadastrado (horário de São Paulo), uma única vez por dose. <br>
+Quando restam menos de 5 comprimidos de um remédio, o bot avisa a cada 2 horas, das 8h às 22h, até que ele seja reabastecido. <br>
 <br>
 Obs: the bot talks with the user in portuguese
 

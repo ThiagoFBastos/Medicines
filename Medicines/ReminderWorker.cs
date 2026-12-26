@@ -26,7 +26,10 @@ namespace Medicines
                     // A scope per cycle: the DbContext can't be shared with the bot handlers
                     using var scope = _scopeFactory.CreateScope();
 
-                    await scope.ServiceProvider.GetRequiredService<IReminderService>().SendDueRemindersAsync(stoppingToken);
+                    var reminderService = scope.ServiceProvider.GetRequiredService<IReminderService>();
+
+                    await reminderService.SendDueRemindersAsync(stoppingToken);
+                    await reminderService.SendStockAlertsAsync(stoppingToken);
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {

@@ -10,6 +10,15 @@ namespace Medicines.Services
     {
         public static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(15);
 
+        /// <summary>Below this number of pills the user is alerted.</summary>
+        public const int LowStockThreshold = 5;
+
+        public static readonly TimeSpan StockAlertInterval = TimeSpan.FromHours(2);
+
+        // Local time in Medicine.TimeZone: there are no stock alerts at night
+        private static readonly TimeOnly StockAlertsStart = new(8, 0);
+        private static readonly TimeOnly StockAlertsEnd = new(22, 0);
+
         private const int Forbidden = 403;
 
         private readonly IRepositoryManager _repositoryManager;
@@ -51,12 +60,12 @@ namespace Medicines.Services
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    if (schedule.GetDueDose(now, Tolerance) is not { } dose)
+                    if (schedule.GetDueDose(now, Tolerance) is null)
                         continue;
 
                     try
                     {
-                        if (await RemindAsync(medicine, schedule, dose, now, cancellationToken))
+                        if (await RemindAsync(medicine, schedule, now, cancellationToken))
                             sent++;
                     }
                     catch (Exception ex)
@@ -69,35 +78,110 @@ namespace Medicines.Services
             return Result<int, EMedicinesStatusCode>.Success(sent);
         }
 
-        private async Task<bool> RemindAsync(Medicine medicine, MedicineSchedule schedule, DateTimeOffset dose, DateTimeOffset now, CancellationToken cancellationToken)
+        public async Task<Result<int, EMedicinesStatusCode>> SendStockAlertsAsync(CancellationToken cancellationToken)
         {
-            var user = await _repositoryManager.UserRepository.GetUserByUserIdAsync(medicine.UserId);
-            var text = CreateText(user?.Username ?? "Usuário", medicine, schedule, dose);
-            var previous = schedule.RemindedUntil;
+            var now = _timeProvider.GetUtcNow();
+            var localTime = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Medicine.TimeZone).DateTime);
 
-            // Saved before sending: if it failed afterwards, the same message would be sent on every cycle
-            await SaveRemindedUntilAsync(schedule, now);
+            if (!localTime.IsBetween(StockAlertsStart, StockAlertsEnd))
+                return Result<int, EMedicinesStatusCode>.Success(0);
+
+            IEnumerable<Medicine> medicines;
 
             try
             {
-                await _sender.SendAsync(medicine.UserId, text, cancellationToken);
+                medicines = await _repositoryManager.MedicineRepository.GetMedicinesNotStockAlertedSinceAsync(now - StockAlertInterval);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while retrieving the medicines to check the stock");
+                return Result<int, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_LIST_ERROR);
+            }
+
+            int sent = 0;
+
+            foreach (var medicine in medicines)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                int pills = medicine.RemainingPills(now);
+
+                if (pills >= LowStockThreshold)
+                    continue;
+
+                try
+                {
+                    if (await AlertStockAsync(medicine, pills, now, cancellationToken))
+                        sent++;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, $"An error occurred while alerting the stock of the medicine {medicine.Name} for user {medicine.UserId}");
+                }
+            }
+
+            return Result<int, EMedicinesStatusCode>.Success(sent);
+        }
+
+        private async Task<bool> RemindAsync(Medicine medicine, MedicineSchedule schedule, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            var username = await GetUsernameAsync(medicine.UserId);
+            var text = $"{username}, está na hora de tomar o remédio {medicine.Name} ({schedule.Time:HH:mm})";
+            var previous = schedule.RemindedUntil;
+
+            bool sent = await SendOnceAsync(medicine.UserId, text,
+                save: () => SaveRemindedUntilAsync(schedule, now),
+                undo: () => SaveRemindedUntilAsync(schedule, previous),
+                cancellationToken);
+
+            if (sent)
+                _logger.LogInformation($"The user {medicine.UserId} was reminded of the medicine {medicine.Name} at {schedule.Time:HH:mm}");
+
+            return sent;
+        }
+
+        private async Task<bool> AlertStockAsync(Medicine medicine, int pills, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            var username = await GetUsernameAsync(medicine.UserId);
+            var text = CreateStockText(username, medicine.Name, pills);
+
+            bool sent = await SendOnceAsync(medicine.UserId, text,
+                save: () => _repositoryManager.MedicineRepository.SetStockAlertedAtAsync(medicine.Id, now),
+                undo: () => _repositoryManager.MedicineRepository.SetStockAlertedAtAsync(medicine.Id, medicine.StockAlertedAt),
+                cancellationToken);
+
+            if (sent)
+                _logger.LogInformation($"The user {medicine.UserId} was alerted that the medicine {medicine.Name} has {pills} pills left");
+
+            return sent;
+        }
+
+        /// <summary>Returns false if the user blocked the bot. Any other error is undone and rethrown, so the next cycle can try again.</summary>
+        private async Task<bool> SendOnceAsync(long userId, string text, Func<Task> save, Func<Task> undo, CancellationToken cancellationToken)
+        {
+            // Saved before sending: if it failed afterwards, the same message would be sent on every cycle
+            await save();
+
+            try
+            {
+                await _sender.SendAsync(userId, text, cancellationToken);
             }
             catch (ApiRequestException ex) when (ex.ErrorCode == Forbidden)
             {
-                _logger.LogWarning($"The user {medicine.UserId} can't receive messages from the bot: {ex.Message}");
+                _logger.LogWarning($"The user {userId} can't receive messages from the bot: {ex.Message}");
                 return false;
             }
             catch
             {
-                // Lets the next cycle try again while the dose is within the tolerance
-                await SaveRemindedUntilAsync(schedule, previous);
+                await undo();
                 throw;
             }
 
-            _logger.LogInformation($"The user {medicine.UserId} was reminded of the medicine {medicine.Name} at {schedule.Time:HH:mm}");
-
             return true;
         }
+
+        private async Task<string> GetUsernameAsync(long userId)
+            => (await _repositoryManager.UserRepository.GetUserByUserIdAsync(userId))?.Username ?? "Usuário";
 
         private async Task SaveRemindedUntilAsync(MedicineSchedule schedule, DateTimeOffset remindedUntil)
         {
@@ -106,16 +190,16 @@ namespace Medicines.Services
             await _repositoryManager.SaveAsync();
         }
 
-        private static string CreateText(string username, Medicine medicine, MedicineSchedule schedule, DateTimeOffset dose)
+        private static string CreateStockText(string username, string medicine, int pills)
         {
-            var text = $"{username}, está na hora de tomar o remédio {medicine.Name} ({schedule.Time:HH:mm})";
+            var status = pills switch
+            {
+                0 => $"o remédio {medicine} acabou",
+                1 => $"resta apenas 1 comprimido do remédio {medicine}",
+                _ => $"restam apenas {pills} comprimidos do remédio {medicine}"
+            };
 
-            // RemainingPills already discounts a dose at its time, so look right before it
-            bool isOutOfPills = medicine.RemainingPills(dose.AddTicks(-1)) == 0;
-
-            return isOutOfPills
-                ? $"{text}\nAtenção: não há comprimidos registrados. Use /pills para adicionar mais."
-                : text;
+            return $"{username}, {status}. Use /pills para adicionar mais.";
         }
     }
 }

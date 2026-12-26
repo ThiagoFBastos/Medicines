@@ -41,6 +41,9 @@ namespace Medicines.Migrations
                     b.Property<DateTimeOffset>("RegisteredDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("StockAlertedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("UserId")
                         .HasColumnType("bigint");
 

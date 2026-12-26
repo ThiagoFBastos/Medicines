@@ -31,6 +31,9 @@ namespace Medicines.Models
         /// <summary>Moment at which <see cref="PillsQuantity"/> was the actual number of pills.</summary>
         public DateTimeOffset PillsCountedAt { get; set; } = DateTimeOffset.UtcNow;
 
+        /// <summary>Moment of the last low stock alert, or null if there was none.</summary>
+        public DateTimeOffset? StockAlertedAt { get; set; }
+
         public int RemainingPills(DateTimeOffset now)
         {
             if (now <= PillsCountedAt)
