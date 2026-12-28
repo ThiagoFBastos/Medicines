@@ -2,6 +2,7 @@
 {
     public interface IReminderSender
     {
-        Task SendAsync(long userId, string text, CancellationToken cancellationToken);
+        /// <param name="silent">The user still receives the notification, but without sound.</param>
+        Task SendAsync(long userId, string text, bool silent, CancellationToken cancellationToken);
     }
 }

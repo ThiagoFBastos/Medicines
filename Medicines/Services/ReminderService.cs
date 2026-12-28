@@ -129,7 +129,7 @@ namespace Medicines.Services
             var text = $"{username}, está na hora de tomar o remédio {medicine.Name} ({schedule.Time:HH:mm})";
             var previous = schedule.RemindedUntil;
 
-            bool sent = await SendOnceAsync(medicine.UserId, text,
+            bool sent = await SendOnceAsync(medicine.UserId, text, silent: false,
                 save: () => SaveRemindedUntilAsync(schedule, now),
                 undo: () => SaveRemindedUntilAsync(schedule, previous),
                 cancellationToken);
@@ -145,7 +145,8 @@ namespace Medicines.Services
             var username = await GetUsernameAsync(medicine.UserId);
             var text = CreateStockText(username, medicine.Name, pills);
 
-            bool sent = await SendOnceAsync(medicine.UserId, text,
+            // Less urgent than a dose: only the time of taking the medicine should make a sound
+            bool sent = await SendOnceAsync(medicine.UserId, text, silent: true,
                 save: () => _repositoryManager.MedicineRepository.SetStockAlertedAtAsync(medicine.Id, now),
                 undo: () => _repositoryManager.MedicineRepository.SetStockAlertedAtAsync(medicine.Id, medicine.StockAlertedAt),
                 cancellationToken);
@@ -157,14 +158,14 @@ namespace Medicines.Services
         }
 
         /// <summary>Returns false if the user blocked the bot. Any other error is undone and rethrown, so the next cycle can try again.</summary>
-        private async Task<bool> SendOnceAsync(long userId, string text, Func<Task> save, Func<Task> undo, CancellationToken cancellationToken)
+        private async Task<bool> SendOnceAsync(long userId, string text, bool silent, Func<Task> save, Func<Task> undo, CancellationToken cancellationToken)
         {
             // Saved before sending: if it failed afterwards, the same message would be sent on every cycle
             await save();
 
             try
             {
-                await _sender.SendAsync(userId, text, cancellationToken);
+                await _sender.SendAsync(userId, text, silent, cancellationToken);
             }
             catch (ApiRequestException ex) when (ex.ErrorCode == Forbidden)
             {

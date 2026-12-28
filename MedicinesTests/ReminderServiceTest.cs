@@ -36,8 +36,8 @@ namespace MedicinesTests
             _manager.SetupGet(m => m.UserRepository).Returns(_users.Object);
             _manager.Setup(m => m.SaveAsync()).Returns(Task.CompletedTask);
             _users.Setup(u => u.GetUserByUserIdAsync(UserId)).ReturnsAsync(new User { UserId = UserId, Username = "thiago" });
-            _sender.Setup(s => s.SendAsync(UserId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Callback((long _, string text, CancellationToken _) => _sent.Add(text))
+            _sender.Setup(s => s.SendAsync(UserId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+                .Callback((long _, string text, bool _, CancellationToken _) => _sent.Add(text))
                 .Returns(Task.CompletedTask);
         }
 
@@ -71,7 +71,7 @@ namespace MedicinesTests
         }
 
         private void SetupSendError(string name, Exception exception)
-            => _sender.Setup(s => s.SendAsync(UserId, It.Is<string>(t => t.Contains(name)), It.IsAny<CancellationToken>())).ThrowsAsync(exception);
+            => _sender.Setup(s => s.SendAsync(UserId, It.Is<string>(t => t.Contains(name)), It.IsAny<bool>(), It.IsAny<CancellationToken>())).ThrowsAsync(exception);
 
         [Fact]
         public async Task SendsOnlyOncePerDoseTest()
@@ -123,6 +123,28 @@ namespace MedicinesTests
             await CreateService().SendDueRemindersAsync(CancellationToken.None);
 
             Assert.Equal(["thiago, está na hora de tomar o remédio dipirona (08:00)"], _sent);
+        }
+
+        [Fact]
+        public async Task ReminderIsSentWithSoundTest()
+        {
+            SetupMedicines(CreateMedicine("dipirona", 30, Morning));
+
+            await CreateService().SendDueRemindersAsync(CancellationToken.None);
+
+            _sender.Verify(s => s.SendAsync(UserId, It.IsAny<string>(), false, It.IsAny<CancellationToken>()), Times.Once);
+            _sender.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task StockAlertIsSentSilentlyTest()
+        {
+            SetupStock(CreateStock("dipirona", 3));
+
+            await CreateService().SendStockAlertsAsync(CancellationToken.None);
+
+            _sender.Verify(s => s.SendAsync(UserId, It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Once);
+            _sender.VerifyNoOtherCalls();
         }
 
         [Fact]

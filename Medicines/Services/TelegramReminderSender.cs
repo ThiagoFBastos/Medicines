@@ -16,7 +16,7 @@ namespace Medicines.Services
         }
 
         // In a private chat the chat id is the user id
-        public Task SendAsync(long userId, string text, CancellationToken cancellationToken)
-            => _bot.SendMessage(userId, text, cancellationToken: cancellationToken);
+        public Task SendAsync(long userId, string text, bool silent, CancellationToken cancellationToken)
+            => _bot.SendMessage(userId, text, disableNotification: silent, cancellationToken: cancellationToken);
     }
 }
