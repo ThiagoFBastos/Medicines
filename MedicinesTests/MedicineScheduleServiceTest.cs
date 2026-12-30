@@ -77,6 +77,26 @@ namespace MedicinesTests
         }
 
         [Fact]
+        public async Task NewTimesDoNotRemindTheDoseThatJustPassedTest()
+        {
+            var justPassed = new TimeOnly(11, 58);
+            var windowEnd = Noon.AddMinutes(18);
+            Medicine? added = null;
+            var schedules = new List<MedicineSchedule>();
+            _medicines.Setup(m => m.AddMedicine(It.IsAny<Medicine>())).Callback((Medicine med) => added = med);
+            _schedules.Setup(m => m.AddSchedule(It.IsAny<MedicineSchedule>())).Callback((MedicineSchedule s) => schedules.Add(s));
+            var service = CreateService();
+
+            await service.AddMedicineAsync(Name, 30, justPassed, UserId);
+            SetupMedicine(Morning);
+            await service.AddMedicineTimeAsync(Name, justPassed, UserId);
+            await service.UpdateMedicineScheduledTime(Name, Morning, justPassed, UserId);
+
+            Assert.Equal(windowEnd, Assert.Single(added!.Schedules).RemindedUntil);
+            Assert.Equal([windowEnd, windowEnd], schedules.Select(s => s.RemindedUntil));
+        }
+
+        [Fact]
         public async Task AddTimeSuccessTest()
         {
             var medicine = SetupMedicine(Morning);

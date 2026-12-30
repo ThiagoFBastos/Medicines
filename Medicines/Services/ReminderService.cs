@@ -8,8 +8,6 @@ namespace Medicines.Services
 {
     public class ReminderService : IReminderService
     {
-        public static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(15);
-
         /// <summary>Below this number of pills the user is alerted.</summary>
         public const int LowStockThreshold = 5;
 
@@ -44,7 +42,7 @@ namespace Medicines.Services
                 var localNow = TimeZoneInfo.ConvertTime(now, Medicine.TimeZone).DateTime;
 
                 medicines = await _repositoryManager.MedicineRepository.GetMedicinesScheduledBetweenAsync(
-                    TimeOnly.FromDateTime(localNow - Tolerance), TimeOnly.FromDateTime(localNow));
+                    TimeOnly.FromDateTime(localNow - MedicineSchedule.ReminderWindow), TimeOnly.FromDateTime(localNow));
             }
             catch (Exception ex)
             {
@@ -60,12 +58,12 @@ namespace Medicines.Services
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    if (schedule.GetDueDose(now, Tolerance) is null)
+                    if (schedule.GetDueDose(now) is not { } dose)
                         continue;
 
                     try
                     {
-                        if (await RemindAsync(medicine, schedule, now, cancellationToken))
+                        if (await RemindAsync(medicine, schedule, dose, now,cancellationToken))
                             sent++;
                     }
                     catch (Exception ex)
@@ -76,6 +74,23 @@ namespace Medicines.Services
             }
 
             return Result<int, EMedicinesStatusCode>.Success(sent);
+        }
+
+        public async Task<Result<bool, EMedicinesStatusCode>> StopReminderAsync(StopReminderData data, long userId)
+        {
+            try
+            {
+                await _repositoryManager.MedicineScheduleRepository.StopRemindersAsync(data.ScheduleId, userId, MedicineSchedule.GetReminderEnd(data.Dose));
+
+                _logger.LogInformation($"The user {userId} stopped the reminders of the schedule {data.ScheduleId} for the dose of {data.Dose:u}");
+
+                return Result<bool, EMedicinesStatusCode>.Success(true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"An error occurred while stopping the reminders of the schedule {data.ScheduleId} for user {userId}");
+                return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_UPDATE_ERROR);
+            }
         }
 
         public async Task<Result<int, EMedicinesStatusCode>> SendStockAlertsAsync(CancellationToken cancellationToken)
@@ -123,15 +138,18 @@ namespace Medicines.Services
             return Result<int, EMedicinesStatusCode>.Success(sent);
         }
 
-        private async Task<bool> RemindAsync(Medicine medicine, MedicineSchedule schedule, DateTimeOffset now, CancellationToken cancellationToken)
+        private async Task<bool> RemindAsync(Medicine medicine, MedicineSchedule schedule, DateTimeOffset dose, DateTimeOffset now, CancellationToken cancellationToken)
         {
+            var schedules = _repositoryManager.MedicineScheduleRepository;
             var username = await GetUsernameAsync(medicine.UserId);
             var text = $"{username}, está na hora de tomar o remédio {medicine.Name} ({schedule.Time:HH:mm})";
-            var previous = schedule.RemindedUntil;
 
-            bool sent = await SendOnceAsync(medicine.UserId, text, silent: false,
-                save: () => SaveRemindedUntilAsync(schedule, now),
-                undo: () => SaveRemindedUntilAsync(schedule, previous),
+            // Fails if the user stopped the reminder or removed the time after the medicines were loaded
+            if (!await schedules.TryChangeRemindedUntilAsync(schedule.Id, schedule.RemindedUntil, now))
+                return false;
+
+            bool sent = await SendOrUndoAsync(medicine.UserId, text, silent: false, new StopReminderData(schedule.Id, dose),
+                undo: () => schedules.TryChangeRemindedUntilAsync(schedule.Id, now, schedule.RemindedUntil),
                 cancellationToken);
 
             if (sent)
@@ -145,9 +163,10 @@ namespace Medicines.Services
             var username = await GetUsernameAsync(medicine.UserId);
             var text = CreateStockText(username, medicine.Name, pills);
 
+            await _repositoryManager.MedicineRepository.SetStockAlertedAtAsync(medicine.Id, now);
+
             // Less urgent than a dose: only the time of taking the medicine should make a sound
-            bool sent = await SendOnceAsync(medicine.UserId, text, silent: true,
-                save: () => _repositoryManager.MedicineRepository.SetStockAlertedAtAsync(medicine.Id, now),
+            bool sent = await SendOrUndoAsync(medicine.UserId, text, silent: true, stopButton: null,
                 undo: () => _repositoryManager.MedicineRepository.SetStockAlertedAtAsync(medicine.Id, medicine.StockAlertedAt),
                 cancellationToken);
 
@@ -157,15 +176,15 @@ namespace Medicines.Services
             return sent;
         }
 
-        /// <summary>Returns false if the user blocked the bot. Any other error is undone and rethrown, so the next cycle can try again.</summary>
-        private async Task<bool> SendOnceAsync(long userId, string text, bool silent, Func<Task> save, Func<Task> undo, CancellationToken cancellationToken)
+        /// <summary>
+        /// The message must be saved as sent before calling this: if saving failed afterwards, it would be sent again on every cycle.
+        /// Returns false if the user blocked the bot. Any other error is undone and rethrown, so the next cycle can try again.
+        /// </summary>
+        private async Task<bool> SendOrUndoAsync(long userId, string text, bool silent, StopReminderData? stopButton, Func<Task> undo, CancellationToken cancellationToken)
         {
-            // Saved before sending: if it failed afterwards, the same message would be sent on every cycle
-            await save();
-
             try
             {
-                await _sender.SendAsync(userId, text, silent, cancellationToken);
+                await _sender.SendAsync(userId, text, silent, stopButton, cancellationToken);
             }
             catch (ApiRequestException ex) when (ex.ErrorCode == Forbidden)
             {
@@ -183,13 +202,6 @@ namespace Medicines.Services
 
         private async Task<string> GetUsernameAsync(long userId)
             => (await _repositoryManager.UserRepository.GetUserByUserIdAsync(userId))?.Username ?? "Usuário";
-
-        private async Task SaveRemindedUntilAsync(MedicineSchedule schedule, DateTimeOffset remindedUntil)
-        {
-            schedule.RemindedUntil = remindedUntil;
-            _repositoryManager.MedicineScheduleRepository.UpdateSchedule(schedule);
-            await _repositoryManager.SaveAsync();
-        }
 
         private static string CreateStockText(string username, string medicine, int pills)
         {

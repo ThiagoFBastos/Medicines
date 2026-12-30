@@ -37,7 +37,8 @@
 - <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. <br>
 - <b>/help</b> - Exibe esta mensagem de ajuda. <br>
 <br>
-O bot envia um lembrete em cada horário cadastrado (horário de São Paulo), uma única vez por dose. <br>
+O bot envia um lembrete em cada horário cadastrado (horário de São Paulo). O lembrete se repete a cada 5 minutos, até 3 vezes, ou até você tocar em <b>Parar lembrete</b>. <br>
+Os comprimidos são descontados automaticamente em cada horário; o botão apenas para o lembrete. <br>
 Quando restam menos de 5 comprimidos de um remédio, o bot avisa a cada 2 horas, das 8h às 22h, até que ele seja reabastecido. Esse aviso chega sem som, para que só a hora do remédio faça barulho. <br>
 <br>
 Obs: the bot talks with the user in portuguese

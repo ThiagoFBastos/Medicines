@@ -57,7 +57,7 @@ namespace Medicines.Services
                     UserId = userId,
                     RegisteredDate = now,
                     PillsCountedAt = now,
-                    Schedules = [new MedicineSchedule { Time = time, RemindedUntil = now }]
+                    Schedules = [MedicineSchedule.Create(time, now)]
                 };
 
                 if(!medicine.IsValid())
@@ -246,9 +246,12 @@ namespace Medicines.Services
 
                 medicine.SettlePills(now);
 
+                var schedule = MedicineSchedule.Create(time, now);
+                schedule.MedicineId = medicine.Id;
+
                 // UpdateMedicine attaches the loaded schedules, so it must run before adding or deleting one
                 _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
-                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = time, RemindedUntil = now });
+                _repositoryManager.MedicineScheduleRepository.AddSchedule(schedule);
                 await _repositoryManager.SaveAsync();
 
                 _logger.LogInformation($"The time {time:HH:mm} was added to the medicine {name} for user {userId}");
@@ -344,10 +347,13 @@ namespace Medicines.Services
 
                 medicine.SettlePills(now);
 
+                var newSchedule = MedicineSchedule.Create(newTime, now);
+                newSchedule.MedicineId = medicine.Id;
+
                 // UpdateMedicine attaches the loaded schedules, so it must run before adding or deleting one
                 _repositoryManager.MedicineRepository.UpdateMedicine(medicine);
                 _repositoryManager.MedicineScheduleRepository.DeleteSchedule(schedule);
-                _repositoryManager.MedicineScheduleRepository.AddSchedule(new MedicineSchedule { MedicineId = medicine.Id, Time = newTime, RemindedUntil = now });
+                _repositoryManager.MedicineScheduleRepository.AddSchedule(newSchedule);
                 await _repositoryManager.SaveAsync();
 
                 _logger.LogInformation($"The time {schedule.Time:HH:mm} of the medicine {name} for user {userId} was changed to {newTime:HH:mm}");

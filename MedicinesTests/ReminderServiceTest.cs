@@ -2,6 +2,7 @@
 using Medicines.Interfaces;
 using Medicines.Models;
 using Medicines.Services;
+using Medicines.Utils;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Telegram.Bot.Exceptions;
@@ -34,12 +35,15 @@ namespace MedicinesTests
             _manager.SetupGet(m => m.MedicineRepository).Returns(_medicines.Object);
             _manager.SetupGet(m => m.MedicineScheduleRepository).Returns(_schedules.Object);
             _manager.SetupGet(m => m.UserRepository).Returns(_users.Object);
-            _manager.Setup(m => m.SaveAsync()).Returns(Task.CompletedTask);
+            _schedules.Setup(s => s.TryChangeRemindedUntilAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>())).ReturnsAsync(true);
             _users.Setup(u => u.GetUserByUserIdAsync(UserId)).ReturnsAsync(new User { UserId = UserId, Username = "thiago" });
-            _sender.Setup(s => s.SendAsync(UserId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-                .Callback((long _, string text, bool _, CancellationToken _) => _sent.Add(text))
+            _sender.Setup(s => s.SendAsync(UserId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<StopReminderData?>(), It.IsAny<CancellationToken>()))
+                .Callback((long _, string text, bool _, StopReminderData? _, CancellationToken _) => _sent.Add(text))
                 .Returns(Task.CompletedTask);
         }
+
+        private void VerifyRemindedUntilChanged(MedicineSchedule schedule, DateTimeOffset expected, DateTimeOffset value, Times times)
+            => _schedules.Verify(s => s.TryChangeRemindedUntilAsync(schedule.Id, expected, value), times);
 
         private ReminderService CreateService(DateTimeOffset? now = null)
             => new(_manager.Object, _sender.Object, NullLogger<ReminderService>.Instance, new FixedTimeProvider(now ?? Now));
@@ -56,7 +60,7 @@ namespace MedicinesTests
         };
 
         private void SetupMedicines(params Medicine[] medicines)
-            => _medicines.Setup(m => m.GetMedicinesScheduledBetweenAsync(new TimeOnly(7, 45, 10), new TimeOnly(8, 0, 10))).ReturnsAsync(medicines);
+            => _medicines.Setup(m => m.GetMedicinesScheduledBetweenAsync(new TimeOnly(7, 40, 10), new TimeOnly(8, 0, 10))).ReturnsAsync(medicines);
 
         private void SetupStock(params Medicine[] medicines)
             => _medicines.Setup(m => m.GetMedicinesNotStockAlertedSinceAsync(Now.AddHours(-2))).ReturnsAsync(medicines);
@@ -71,26 +75,72 @@ namespace MedicinesTests
         }
 
         private void SetupSendError(string name, Exception exception)
-            => _sender.Setup(s => s.SendAsync(UserId, It.Is<string>(t => t.Contains(name)), It.IsAny<bool>(), It.IsAny<CancellationToken>())).ThrowsAsync(exception);
+            => _sender.Setup(s => s.SendAsync(UserId, It.Is<string>(t => t.Contains(name)), It.IsAny<bool>(), It.IsAny<StopReminderData?>(),It.IsAny<CancellationToken>())).ThrowsAsync(exception);
 
         [Fact]
-        public async Task SendsOnlyOncePerDoseTest()
+        public async Task RemindsOnlyTheDueTimeTest()
         {
             var medicine = CreateMedicine("dipirona", 30, Morning, new TimeOnly(20, 0));
             SetupMedicines(medicine);
-            var service = CreateService();
 
-            var first = await service.SendDueRemindersAsync(CancellationToken.None);
-            var second = await service.SendDueRemindersAsync(CancellationToken.None);
+            var result = await CreateService().SendDueRemindersAsync(CancellationToken.None);
 
-            Assert.True(first.IsSuccess);
-            Assert.Equal(1, first.Value);
-            Assert.Equal(0, second.Value);
+            Assert.True(result.IsSuccess);
+            Assert.Equal(1, result.Value);
             Assert.Equal(["thiago, está na hora de tomar o remédio dipirona (08:00)"], _sent);
-            Assert.Equal(Now, medicine.Schedules[0].RemindedUntil);
-            Assert.Equal(Yesterday, medicine.Schedules[1].RemindedUntil);
-            _schedules.Verify(s => s.UpdateSchedule(medicine.Schedules[0]), Times.Once);
-            _manager.Verify(m => m.SaveAsync(), Times.Once);
+            VerifyRemindedUntilChanged(medicine.Schedules[0], Yesterday, Now, Times.Once());
+            _schedules.VerifyNoOtherCalls();
+        }
+
+        [Theory]
+        [InlineData(4, 0)]
+        [InlineData(5, 1)]
+        public async Task RepeatsAfterIntervalTest(int minutesSinceLast, int expected)
+        {
+            var medicine = CreateMedicine("dipirona", 30, new TimeOnly(7, 50));
+            medicine.Schedules[0].RemindedUntil = Now.AddMinutes(-minutesSinceLast);
+            SetupMedicines(medicine);
+
+            var result = await CreateService().SendDueRemindersAsync(CancellationToken.None);
+
+            Assert.Equal(expected, result.Value);
+            Assert.Equal(expected, _sent.Count);
+        }
+
+        [Fact]
+        public async Task ReminderStoppedMeanwhileIsNotSentTest()
+        {
+            SetupMedicines(CreateMedicine("dipirona", 30, Morning));
+            _schedules.Setup(s => s.TryChangeRemindedUntilAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>())).ReturnsAsync(false);
+
+            var result = await CreateService().SendDueRemindersAsync(CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(0, result.Value);
+            Assert.Empty(_sent);
+        }
+
+        [Fact]
+        public async Task StopReminderSuccessTest()
+        {
+            var data = new StopReminderData(Guid.NewGuid(), new DateTimeOffset(2026, 5, 10, 11, 0, 0, TimeSpan.Zero));
+
+            var result = await CreateService().StopReminderAsync(data, UserId);
+
+            Assert.True(result.IsSuccess);
+            _schedules.Verify(s => s.StopRemindersAsync(data.ScheduleId, UserId, data.Dose.AddMinutes(20)), Times.Once);
+            _medicines.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task StopReminderErrorTest()
+        {
+            _schedules.Setup(s => s.StopRemindersAsync(It.IsAny<Guid>(), It.IsAny<long>(), It.IsAny<DateTimeOffset>())).ThrowsAsync(new Exception());
+
+            var result = await CreateService().StopReminderAsync(new StopReminderData(Guid.NewGuid(), Now), UserId);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(EMedicinesStatusCode.MEDICINE_UPDATE_ERROR, result.Error);
         }
 
         [Fact]
@@ -108,7 +158,7 @@ namespace MedicinesTests
         public async Task SavesBeforeSendingTest()
         {
             SetupMedicines(CreateMedicine("dipirona", 30, Morning));
-            _manager.Setup(m => m.SaveAsync()).Callback(() => Assert.Empty(_sent)).Returns(Task.CompletedTask);
+            _schedules.Setup(s => s.TryChangeRemindedUntilAsync(It.IsAny<Guid>(), Yesterday, Now)).Callback(() => Assert.Empty(_sent)).ReturnsAsync(true);
 
             var result = await CreateService().SendDueRemindersAsync(CancellationToken.None);
 
@@ -126,24 +176,26 @@ namespace MedicinesTests
         }
 
         [Fact]
-        public async Task ReminderIsSentWithSoundTest()
+        public async Task ReminderIsSentWithSoundAndStopButtonTest()
         {
-            SetupMedicines(CreateMedicine("dipirona", 30, Morning));
+            var medicine = CreateMedicine("dipirona", 30, Morning);
+            var button = new StopReminderData(medicine.Schedules[0].Id, new DateTimeOffset(2026, 5, 10, 11, 0, 0, TimeSpan.Zero));
+            SetupMedicines(medicine);
 
             await CreateService().SendDueRemindersAsync(CancellationToken.None);
 
-            _sender.Verify(s => s.SendAsync(UserId, It.IsAny<string>(), false, It.IsAny<CancellationToken>()), Times.Once);
+            _sender.Verify(s => s.SendAsync(UserId, It.IsAny<string>(), false, button, It.IsAny<CancellationToken>()), Times.Once);
             _sender.VerifyNoOtherCalls();
         }
 
         [Fact]
-        public async Task StockAlertIsSentSilentlyTest()
+        public async Task StockAlertIsSentSilentlyWithoutButtonTest()
         {
             SetupStock(CreateStock("dipirona", 3));
 
             await CreateService().SendStockAlertsAsync(CancellationToken.None);
 
-            _sender.Verify(s => s.SendAsync(UserId, It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Once);
+            _sender.Verify(s => s.SendAsync(UserId, It.IsAny<string>(), true, null, It.IsAny<CancellationToken>()), Times.Once);
             _sender.VerifyNoOtherCalls();
         }
 
@@ -171,9 +223,8 @@ namespace MedicinesTests
             Assert.True(result.IsSuccess);
             Assert.Equal(1, result.Value);
             Assert.Contains("losartana", Assert.Single(_sent));
-            Assert.Equal(Yesterday, failed.Schedules[0].RemindedUntil);
-            Assert.Equal(Now, other.Schedules[0].RemindedUntil);
-            _manager.Verify(m => m.SaveAsync(), Times.Exactly(3));
+            VerifyRemindedUntilChanged(failed.Schedules[0], Now, Yesterday, Times.Once());
+            VerifyRemindedUntilChanged(other.Schedules[0], Now, Yesterday, Times.Never());
         }
 
         [Fact]
@@ -187,14 +238,15 @@ namespace MedicinesTests
 
             Assert.True(result.IsSuccess);
             Assert.Equal(0, result.Value);
-            Assert.Equal(Now, medicine.Schedules[0].RemindedUntil);
+            VerifyRemindedUntilChanged(medicine.Schedules[0], Yesterday, Now, Times.Once());
+            VerifyRemindedUntilChanged(medicine.Schedules[0], Now, Yesterday, Times.Never());
         }
 
         [Fact]
         public async Task SaveErrorDoesNotSendTest()
         {
             SetupMedicines(CreateMedicine("dipirona", 30, Morning));
-            _manager.Setup(m => m.SaveAsync()).ThrowsAsync(new Exception());
+            _schedules.Setup(s => s.TryChangeRemindedUntilAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>())).ThrowsAsync(new Exception());
 
             var result = await CreateService().SendDueRemindersAsync(CancellationToken.None);
 

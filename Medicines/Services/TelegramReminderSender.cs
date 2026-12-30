@@ -2,6 +2,7 @@
 using Medicines.Utils;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
+using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Medicines.Services
 {
@@ -16,7 +17,13 @@ namespace Medicines.Services
         }
 
         // In a private chat the chat id is the user id
-        public Task SendAsync(long userId, string text, bool silent, CancellationToken cancellationToken)
-            => _bot.SendMessage(userId, text, disableNotification: silent, cancellationToken: cancellationToken);
+        public Task SendAsync(long userId, string text, bool silent, StopReminderData? stopButton, CancellationToken cancellationToken)
+        {
+            var markup = stopButton is null
+                ? null
+                : new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData("🔕 Parar lembrete", stopButton.ToCallbackData()));
+
+            return _bot.SendMessage(userId, text, replyMarkup: markup, disableNotification: silent, cancellationToken: cancellationToken);
+        }
     }
 }

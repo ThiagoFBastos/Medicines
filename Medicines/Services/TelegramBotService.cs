@@ -23,8 +23,9 @@ namespace Medicines.Services
         private readonly IMedicinesService _medicinesService;
         private readonly IUserService _userService;
         private readonly ICommandExtraction _commandExtraction;
+        private readonly IReminderService _reminderService;
 
-        public TelegramBotService(ILogger<TelegramBotService> logger, IOptions<TelegramBotOptions> options, IMedicinesService medicinesService, IUserService userService, ICommandExtraction commandExtraction)
+        public TelegramBotService(ILogger<TelegramBotService> logger, IOptions<TelegramBotOptions> options, IMedicinesService medicinesService, IUserService userService, ICommandExtraction commandExtraction, IReminderService reminderService)
         {
             _logger = logger;
             _cts = new CancellationTokenSource();
@@ -37,6 +38,7 @@ namespace Medicines.Services
             _medicinesService = medicinesService;
             _userService = userService;
             _commandExtraction = commandExtraction;
+            _reminderService = reminderService;
         }
 
         private static string FormatTimes(Medicine? medicine)
@@ -58,6 +60,8 @@ namespace Medicines.Services
             • <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um.
             • <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente.
             • <b>/help</b> - Exibe esta mensagem de ajuda.
+
+            O lembrete se repete a cada 5 minutos, até 3 vezes, ou até você tocar em <b>Parar lembrete</b>. Os comprimidos são descontados automaticamente em cada horário; o botão apenas para o lembrete.
             """);
         }
 
@@ -469,9 +473,51 @@ namespace Medicines.Services
             }
         }
 
+        private async Task StopReminderAsync(CallbackQuery query)
+        {
+            string? answer = null;
+
+            try
+            {
+                if (!StopReminderData.TryParse(query.Data, out var data))
+                {
+                    _logger.LogWarning("Received a button click with unknown data.");
+                    return;
+                }
+
+                var result = await _reminderService.StopReminderAsync(data, query.From.Id);
+
+                if (!result.IsSuccess)
+                {
+                    answer = "Não foi possível parar o lembrete. Tente novamente.";
+                    return;
+                }
+
+                answer = "Lembrete parado";
+
+                if (query.Message is not null)
+                    await _bot.EditMessageReplyMarkup(query.Message.Chat, query.Message.Id, replyMarkup: null);
+            }
+            finally
+            {
+                // Without an answer the button keeps loading
+                await _bot.AnswerCallbackQuery(query.Id, answer);
+            }
+        }
+
         private async Task OnUpdate(Update update)
         {
-            await Task.CompletedTask;
+            if (update.CallbackQuery is null)
+                return;
+
+            try
+            {
+                await StopReminderAsync(update.CallbackQuery);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, $"An error occurred while processing the button click: {exception.Message}");
+            }
         }
     }
 }
