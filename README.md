@@ -35,7 +35,7 @@
 - <b>/addtime [remédio] [horário]</b> - Adiciona mais um horário a um remédio existente. Se não encontrar o remédio, sugere até 5 com nomes parecidos. <br>
 - <b>/removetime [remédio] [horário]</b> - Remove um dos horários de um remédio existente. Se não encontrar o remédio, sugere até 5 com nomes parecidos. <br>
 - <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um. Se não encontrar o remédio, sugere até 5 com nomes parecidos. <br>
-- <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. Máximo de 1000 comprimidos. <br>
+- <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. Máximo de 1000 comprimidos. Se não encontrar o remédio, sugere até 5 com nomes parecidos. <br>
 - <b>/help</b> - Exibe esta mensagem de ajuda. <br>
 <br>
 É preciso se registrar com <b>/start [username]</b> antes de usar os demais comandos. <br>
