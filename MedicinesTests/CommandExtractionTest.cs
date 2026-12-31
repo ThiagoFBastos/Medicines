@@ -76,7 +76,11 @@ namespace MedicinesTests
         [Theory]
         [InlineData("/add medicine abc 00:00")]
         [InlineData("/add medicine 10a 00:00")]
-        [InlineData("/add 1medicine 10 00:00")]
+        [InlineData("/add medic$ine")]
+        [InlineData("/add medic$ine abc 10:00")]
+        [InlineData("/add medic$ine 10 24:30")]
+        [InlineData("/add medicine 08:00 10 09:00")]
+        [InlineData("/add   10 08:00")]
         [InlineData("/add medicine --10 00:00")]
         [InlineData("/add medicine - 10 00:00")]
         [InlineData("/add medicine -10.5 00:00")]
@@ -99,6 +103,20 @@ namespace MedicinesTests
             var result = commandExtraction.Extract(command);
 
             Assert.IsType<UnknownCommand>(result);
+        }
+
+        [Theory]
+        [InlineData("medic$ine", "10")]
+        [InlineData("1medicine", "10")]
+        [InlineData("medicine 12", "10")]
+        [InlineData("medicine\nmedic$ine", "10")]
+        [InlineData("medic$ine", "-10")]
+        [InlineData("medic$ine", "99999999999999999999")]
+        public void AddCommandInvalidNameTest(string medicine, string quantity)
+        {
+            var result = new CommandExtraction().Extract($"  /add   {medicine}   {quantity}  10:30  ");
+
+            Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
         }
 
         [Theory]

@@ -26,13 +26,20 @@ namespace Medicines.Services
         /// <summary>
         /// Explains why the command wasn't recognized: the medicine name is invalid, or the command as a whole is unknown.
         /// </summary>
-        private static Command ExtractInvalidMedicineName(string text, string commandName)
+        private static Command ExtractInvalidMedicineName(string text, string commandName, string argumentsPattern = "")
         {
-            var match = Regex.Match(text, $@"^{commandName}\s+(.+)$", RegexOptions.Singleline);
+            var match = Regex.Match(text, $@"^{commandName}\s+(\S.*?){argumentsPattern}$", RegexOptions.Singleline);
 
-            return match.Success
-                ? new InvalidMedicineNameCommand(match.Groups[1].Value)
-                : new UnknownCommand();
+            if (!match.Success)
+                return new UnknownCommand();
+
+            string medicine = match.Groups[1].Value;
+
+            // A loose minus sign or time before the arguments is a mistake in them, not in the name
+            if (argumentsPattern != "" && Regex.IsMatch(medicine, @"(?:^|\s)(?:-|[0-9]+:[0-9]+)(?:\s|$)"))
+                return new UnknownCommand();
+
+            return new InvalidMedicineNameCommand(medicine);
         }
 
         private Command ExtractStartCommand(string text)
@@ -64,7 +71,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
 
             if (!match.Success)
-                return new UnknownCommand();
+                return ExtractInvalidMedicineName(text, "/add", @"\s+-?[0-9]+\s+(?:[01][0-9]|2[0-3]):[0-5][0-9]");
 
             string medicine = match.Groups[1].Value;
             int quantity = ParseQuantity(match.Groups[2].Value);
