@@ -53,7 +53,7 @@ namespace Medicines.Services
             • <b>/start [username]</b> - Inicia a interação com o bot e registra o usuário com o nome de usuário especificado.
             • <b>/rename [novo username]</b> - Altera o nome de usuário registrado.
             • <b>/add [remédio] [quantidade] [horário]</b> - Adiciona um remédio com a quantidade especificada e um horário para tomar. Máximo de 1000 comprimidos.
-            • <b>/remove [remédio]</b> - Remove um remédio da lista.
+            • <b>/remove [remédio]</b> - Remove um remédio da lista. Se não encontrar, sugere até 5 com nomes parecidos.
             • <b>/lookup [remédio]</b> - Procura por um remédio específico. Se não encontrar, sugere até 5 com nomes parecidos.
             • <b>/list</b> - Exibe a lista de remédios.
             • <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente, ou remove se for negativa. Máximo de 1000 por vez.
@@ -186,8 +186,7 @@ namespace Medicines.Services
             }
             else
             {
-                var errorDetails = MedicinesStatusCodeTranslator.TranslateStatusCode(deleteResult.Error, medicine);
-                await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
+                await SendMedicineErrorAsync(msg, username, medicine, deleteResult.Error);
             }
         }
 
@@ -220,7 +219,7 @@ namespace Medicines.Services
 
                 if (medicineInfo is null)
                 {
-                    await SendSuggestionsAsync(msg, username, medicine);
+                    await SendMedicineErrorAsync(msg, username, medicine, EMedicinesStatusCode.MEDICINE_NOT_FOUND);
                     return;
                 }
 
@@ -233,26 +232,14 @@ namespace Medicines.Services
             }
             else
             {
-                var errorDetails = MedicinesStatusCodeTranslator.TranslateStatusCode(getResult.Error, medicine);
-                await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
+                await SendMedicineErrorAsync(msg, username, medicine, getResult.Error);
             }
         }
 
-        private async Task SendSuggestionsAsync(Message msg, string username, string medicine)
+        private async Task SendMedicineErrorAsync(Message msg, string username, string medicine, EMedicinesStatusCode error)
         {
-            var similarResult = await _medicinesService.GetSimilarMedicineNamesAsync(medicine, msg.From!.Id);
-            var names = similarResult.Value?.ToList() ?? [];
-
-            if (names.Count == 0)
-            {
-                var errorDetails = MedicinesStatusCodeTranslator.TranslateStatusCode(EMedicinesStatusCode.MEDICINE_NOT_FOUND, medicine);
-                await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
-                return;
-            }
-
-            var suggestions = string.Join("\n", names.Select((name, index) => $"{index + 1}. {name}"));
-
-            await _bot.SendMessage(msg.Chat, $"{username}, o remédio {medicine} não foi encontrado.\nVocê quis dizer:\n{suggestions}");
+            var errorDetails = await MedicineErrorMessage.GetAsync(error, medicine, msg.From!.Id, _medicinesService);
+            await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
         }
 
         private async Task ListAsync(Message msg, UpdateType type, ListCommand listCommand)
