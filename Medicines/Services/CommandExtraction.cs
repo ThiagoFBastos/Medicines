@@ -146,7 +146,7 @@ namespace Medicines.Services
 
         private Command ExtractUpdateCommand(string text)
         {
-            var match = Regex.Match(text, @"^/update\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+([0-9]+)$");
+            var match = Regex.Match(text, @"^/update\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)$");
 
             if(!match.Success)
                 return new UnknownCommand();

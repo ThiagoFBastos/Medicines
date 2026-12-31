@@ -314,6 +314,21 @@ namespace MedicinesTests
             VerifyNothingChanged(medicine);
         }
 
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(-1001)]
+        [InlineData(int.MinValue)]
+        public async Task UpdateToNegativePillsTest(int pillsQuantity)
+        {
+            var medicine = SetupMedicine(Morning);
+
+            var result = await CreateService().UpdateMedicineAsync(Name, pillsQuantity, UserId);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(EMedicinesStatusCode.PILLS_NEGATIVE, result.Error);
+            VerifyNothingChanged(medicine);
+        }
+
         [Fact]
         public async Task AddPillsSettlesConsumptionTest()
         {

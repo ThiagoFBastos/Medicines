@@ -254,6 +254,12 @@ namespace Medicines.Services
         {
             try
             {
+                if (pillsQuantity < 0)
+                {
+                    _logger.LogInformation($"The number of pills informed for medicine {name} for user {userId} is negative");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.PILLS_NEGATIVE);
+                }
+
                 if (pillsQuantity > MaxPillsPerOperation)
                 {
                     _logger.LogInformation($"The number of pills informed for medicine {name} for user {userId} exceeds the limit of {MaxPillsPerOperation} per operation");

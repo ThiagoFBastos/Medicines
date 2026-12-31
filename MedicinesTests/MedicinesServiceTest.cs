@@ -662,9 +662,9 @@ namespace MedicinesTests
         public async Task UpdateMedicineAsyncMedicineInvalidTest()
         {
             Guid id = Guid.NewGuid();
-            const string medicineName = "dipirona";
+            const string medicineName = "dipirona $";
             const long userId = 1;
-            const int pillsQuantity = -30;
+            const int pillsQuantity = 30;
             var scheduleTime = new TimeOnly(16, 30);
 
             var medicine = new Medicine

@@ -356,7 +356,9 @@ namespace MedicinesTests
         [Theory]
         [InlineData("/update 1medicine 30")]
         [InlineData("/update medic$ine 30")]
-        [InlineData("/update medicine -30")]
+        [InlineData("/update medicine --30")]
+        [InlineData("/update medicine - 30")]
+        [InlineData("/update medicine -30.5")]
         [InlineData("/update medicine 30.5")]
         [InlineData("/update medicine \u0661\u0660")] // 10 in Arabic digits
         [InlineData("/update medicine 30a")]
@@ -382,6 +384,8 @@ namespace MedicinesTests
         [InlineData("more than one word", 0)]
         [InlineData("more3 than1 one2 word3", 10)]
         [InlineData("moré3 thân1 õne2 wòrd3", 5)]
+        [InlineData("medicine", -1)]
+        [InlineData("more than one word", -1000)]
         public void UpdateCommandSuccessTest(string medicine, int pillsQuantity)
         {
             var commandExtraction = new CommandExtraction();
@@ -399,12 +403,14 @@ namespace MedicinesTests
             Assert.Equal(update.PillsQuantity, pillsQuantity);
         }
 
-        [Fact]
-        public void UpdateCommandNumberTooBigTest()
+        [Theory]
+        [InlineData("99999999999999999999", int.MaxValue)]
+        [InlineData("-99999999999999999999", int.MinValue)]
+        public void UpdateCommandNumberTooBigTest(string number, int expectedQuantity)
         {
-            var result = new CommandExtraction().Extract("/update medicine 99999999999999999999");
+            var result = new CommandExtraction().Extract($"/update medicine {number}");
 
-            Assert.Equal(new UpdateCommand("medicine", int.MaxValue), result);
+            Assert.Equal(new UpdateCommand("medicine", expectedQuantity), result);
         }
 
         [Theory]
