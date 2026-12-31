@@ -23,6 +23,18 @@ namespace Medicines.Services
             return text.StartsWith('-') ? int.MinValue : int.MaxValue;
         }
 
+        /// <summary>
+        /// Explains why the command wasn't recognized: the medicine name is invalid, or the command as a whole is unknown.
+        /// </summary>
+        private static Command ExtractInvalidMedicineName(string text, string commandName)
+        {
+            var match = Regex.Match(text, $@"^{commandName}\s+(.+)$", RegexOptions.Singleline);
+
+            return match.Success
+                ? new InvalidMedicineNameCommand(match.Groups[1].Value)
+                : new UnknownCommand();
+        }
+
         private Command ExtractStartCommand(string text)
         {
             var match = Regex.Match(text, @"^/start\s+([A-Za-z0-9\._]+)$");
@@ -67,13 +79,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/remove\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)$");
 
             if(!match.Success)
-            {
-                var invalidNameMatch = Regex.Match(text, @"^/remove\s+(.+)$", RegexOptions.Singleline);
-
-                return invalidNameMatch.Success
-                    ? new InvalidMedicineNameCommand(invalidNameMatch.Groups[1].Value)
-                    : new UnknownCommand();
-            }
+                return ExtractInvalidMedicineName(text, "/remove");
 
             string medicine = match.Groups[1].Value;
 
@@ -85,7 +91,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/lookup\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)$");
 
             if(!match.Success)
-                return new UnknownCommand();
+                return ExtractInvalidMedicineName(text, "/lookup");
 
             string medicine = match.Groups[1].Value;
 

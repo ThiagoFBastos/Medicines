@@ -185,10 +185,9 @@ namespace MedicinesTests
         }
 
         [Theory]
-        [InlineData("/lookup 1medicine")]
-        [InlineData("/lookup medic$ine")]
         [InlineData("/lookup ")]
         [InlineData("/lookup")]
+        [InlineData("/lookupmedic$ine")]
         [InlineData("")]
         public void LookupCommandInvalidTest(string command)
         {
@@ -197,6 +196,18 @@ namespace MedicinesTests
             var result = commandExtraction.Extract(command);
 
             Assert.IsType<UnknownCommand>(result);
+        }
+
+        [Theory]
+        [InlineData("medic$ine")]
+        [InlineData("1medicine")]
+        [InlineData("medicine 12")]
+        [InlineData("medicine\nmedic$ine")]
+        public void LookupCommandInvalidNameTest(string medicine)
+        {
+            var result = new CommandExtraction().Extract($"  /lookup   {medicine}  ");
+
+            Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
         }
 
         [Theory]
