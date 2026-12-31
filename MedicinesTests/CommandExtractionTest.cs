@@ -248,8 +248,9 @@ namespace MedicinesTests
         }
 
         [Theory]
-        [InlineData("/pills 1medicine 1")]
-        [InlineData("/pills medic$ine 1")]
+        [InlineData("/pills medic$ine")]
+        [InlineData("/pills medic$ine abc")]
+        [InlineData("/pills   10")]
         [InlineData("/pills medicine --1")]
         [InlineData("/pills medicine - 1")]
         [InlineData("/pills medicine -")]
@@ -266,6 +267,20 @@ namespace MedicinesTests
             var result = commandExtraction.Extract(command);
 
             Assert.IsType<UnknownCommand>(result);
+        }
+
+        [Theory]
+        [InlineData("medic$ine", "10")]
+        [InlineData("1medicine", "10")]
+        [InlineData("medicine 12", "10")]
+        [InlineData("medicine\nmedic$ine", "10")]
+        [InlineData("medic$ine", "-10")]
+        [InlineData("medic$ine", "99999999999999999999")]
+        public void PillsCommandInvalidNameTest(string medicine, string quantity)
+        {
+            var result = new CommandExtraction().Extract($"  /pills   {medicine}   {quantity}  ");
+
+            Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
         }
 
         [Theory]

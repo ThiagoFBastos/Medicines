@@ -110,7 +110,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/pills\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)$");
 
             if(!match.Success)
-                return new UnknownCommand();
+                return ExtractInvalidMedicineName(text, "/pills", @"\s+-?[0-9]+");
 
             string medicine = match.Groups[1].Value;
             int quantity = ParseQuantity(match.Groups[2].Value);
