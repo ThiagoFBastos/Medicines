@@ -59,7 +59,7 @@ namespace Medicines.Services
             • <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente, ou remove se for negativa. Máximo de 1000 por vez. Se não encontrar o remédio, sugere até 5 com nomes parecidos.
             • <b>/addtime [remédio] [horário]</b> - Adiciona mais um horário a um remédio existente. Se não encontrar o remédio, sugere até 5 com nomes parecidos.
             • <b>/removetime [remédio] [horário]</b> - Remove um dos horários de um remédio existente. Se não encontrar o remédio, sugere até 5 com nomes parecidos.
-            • <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um.
+            • <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um. Se não encontrar o remédio, sugere até 5 com nomes parecidos.
             • <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. Máximo de 1000 comprimidos.
             • <b>/help</b> - Exibe esta mensagem de ajuda.
 
@@ -357,8 +357,7 @@ namespace Medicines.Services
             }
             else
             {
-                var errorDetails = MedicinesStatusCodeTranslator.TranslateStatusCode(updateScheduleResult.Error, medicine);
-                await _bot.SendMessage(msg.Chat, $"{username}, {errorDetails}");
+                await SendMedicineErrorAsync(msg, username, medicine, updateScheduleResult.Error);
             }
         }
 
