@@ -16,6 +16,9 @@ namespace Medicines.Services
         /// <summary>Maximum number of pills that can be informed in a single command.</summary>
         public const int MaxPillsPerOperation = 1000;
 
+        /// <summary>Maximum number of similar names suggested when a medicine isn't found.</summary>
+        public const int MaxSuggestions = 5;
+
         private readonly IRepositoryManager _repositoryManager;
         private readonly ILogger<MedicinesService> _logger;
         private readonly TimeProvider _timeProvider;
@@ -216,6 +219,28 @@ namespace Medicines.Services
             {
                 _logger.LogError(ex, $"An error occurred while retrieving the medicine {name} for user {userId}");
                 return Result<Medicine?, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_GET_ERROR);
+            }
+        }
+
+        public async Task<Result<IEnumerable<string>, EMedicinesStatusCode>> GetSimilarMedicineNamesAsync(string name, long userId)
+        {
+            try
+            {
+                var medicines = await _repositoryManager.MedicineRepository.GetAllMedicinesAsync(userId);
+
+                var names = medicines
+                    .Select(med => med.Name)
+                    .OrderBy(medicineName => EditDistance.Calculate(name, medicineName))
+                    .ThenBy(medicineName => medicineName, StringComparer.OrdinalIgnoreCase)
+                    .Take(MaxSuggestions)
+                    .ToList();
+
+                return Result<IEnumerable<string>, EMedicinesStatusCode>.Success(names);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"An error occurred while retrieving the medicines similar to {name} for user {userId}");
+                return Result<IEnumerable<string>, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_LIST_ERROR);
             }
         }
 

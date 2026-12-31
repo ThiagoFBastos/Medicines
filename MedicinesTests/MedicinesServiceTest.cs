@@ -588,6 +588,53 @@ namespace MedicinesTests
             medicineRepository.VerifyAll();
         }
 
+        [Theory]
+        // Ascending distance, limited to 5
+        [InlineData("aaaaaa", new[] { "bbbbbb", "aabbbb", "aaaaab", "abbbbb", "aaaabb", "aaabbb" }, new[] { "aaaaab", "aaaabb", "aaabbb", "aabbbb", "abbbbb" })]
+        // Same distance: ordered by name
+        [InlineData("dipirona", new[] { "dipironc", "Dipironb", "dipirina" }, new[] { "dipirina", "Dipironb", "dipironc" })]
+        // No maximum distance
+        [InlineData("dipirina", new[] { "losartana", "dipirona" }, new[] { "dipirona", "losartana" })]
+        // Accents are ignored
+        [InlineData("acido", new[] { "acidos", "Ácido" }, new[] { "Ácido", "acidos" })]
+        [InlineData("dipirona", new string[0], new string[0])]
+        public async Task GetSimilarMedicineNamesAsyncSuccessTest(string name, string[] registered, string[] expected)
+        {
+            const long userId = 1;
+
+            var medicineRepository = new Mock<IMedicineRepository>();
+            medicineRepository.Setup(m => m.GetAllMedicinesAsync(userId))
+                              .ReturnsAsync(registered.Select(r => new Medicine { Name = r, UserId = userId }).ToList());
+
+            _repositoryManager.SetupGet(r => r.MedicineRepository)
+                              .Returns(medicineRepository.Object);
+
+            var result = await _mediicinesService.GetSimilarMedicineNamesAsync(name, userId);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(expected, result.Value);
+
+            medicineRepository.VerifyAll();
+        }
+
+        [Fact]
+        public async Task GetSimilarMedicineNamesAsyncListErrorTest()
+        {
+            var medicineRepository = new Mock<IMedicineRepository>();
+            medicineRepository.Setup(m => m.GetAllMedicinesAsync(It.IsAny<long>()))
+                              .ThrowsAsync(new Exception());
+
+            _repositoryManager.SetupGet(r => r.MedicineRepository)
+                              .Returns(medicineRepository.Object);
+
+            var result = await _mediicinesService.GetSimilarMedicineNamesAsync("dipirona", 1);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(EMedicinesStatusCode.MEDICINE_LIST_ERROR, result.Error);
+
+            medicineRepository.VerifyAll();
+        }
+
         [Fact]
         public async Task UpdateMedicineAsyncNotFoundTest()
         {
