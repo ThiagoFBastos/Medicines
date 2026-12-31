@@ -79,6 +79,7 @@ namespace MedicinesTests
         [InlineData("/add 1medicine 10 00:00")]
         [InlineData("/add medicine -10 00:00")]
         [InlineData("/add medicine 10.5 00:00")]
+        [InlineData("/add medicine \u0661\u0660 10:00")] // 10 in Arabic digits
         [InlineData("/add more than one word 10 12")]
         [InlineData("/addmedicine1012:00")]
         [InlineData("/add medicine 10 2:00")]
@@ -100,6 +101,8 @@ namespace MedicinesTests
 
         [Theory]
         [InlineData("medicine", 10, 15, 0)]
+        [InlineData("medicine", 100, 15, 0)]
+        [InlineData("medicine", 1000, 15, 0)]
         [InlineData("more than one word", 0, 16, 30)]
         [InlineData("more3 than1 one2 word3", 0, 16, 30)]
         [InlineData("moré3 thân1 õne2 wòrd3", 0, 16, 30)]
@@ -119,6 +122,14 @@ namespace MedicinesTests
             Assert.Equal(add.PillsQuantity, pillsQuantitity);
             Assert.Equal(add.Hours, hours);
             Assert.Equal(add.Minutes, minutes);
+        }
+
+        [Fact]
+        public void AddCommandNumberTooBigTest()
+        {
+            var result = new CommandExtraction().Extract("/add medicine 99999999999999999999 10:30");
+
+            Assert.Equal(new AddCommand("medicine", int.MaxValue, 10, 30), result);
         }
 
         [Theory]

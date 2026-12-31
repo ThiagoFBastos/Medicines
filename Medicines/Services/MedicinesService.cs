@@ -43,6 +43,12 @@ namespace Medicines.Services
         {
             try
             {
+                if (pillsQuantity > MaxPillsPerOperation)
+                {
+                    _logger.LogInformation($"The number of pills informed for medicine {name} for user {userId} exceeds the limit of {MaxPillsPerOperation} per operation");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED);
+                }
+
                 var result = await GetMedicineByNameAsync(name, userId);
 
                 if (result.Value is not null)

@@ -77,6 +77,29 @@ namespace MedicinesTests
         }
 
         [Fact]
+        public async Task AddMedicineWithMaximumPillsTest()
+        {
+            var result = await CreateService().AddMedicineAsync(Name, 1000, Morning, UserId);
+
+            Assert.True(result.IsSuccess);
+            _medicines.Verify(m => m.AddMedicine(It.Is<Medicine>(med => med.PillsQuantity == 1000)), Times.Once);
+            _manager.Verify(m => m.SaveAsync(), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(1001)]
+        [InlineData(int.MaxValue)]
+        public async Task AddMedicineWithTooManyPillsTest(int pillsQuantity)
+        {
+            var result = await CreateService().AddMedicineAsync(Name, pillsQuantity, Morning, UserId);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED, result.Error);
+            _medicines.Verify(m => m.AddMedicine(It.IsAny<Medicine>()), Times.Never);
+            _manager.Verify(m => m.SaveAsync(), Times.Never);
+        }
+
+        [Fact]
         public async Task NewTimesDoNotRemindTheDoseThatJustPassedTest()
         {
             var justPassed = new TimeOnly(11, 58);

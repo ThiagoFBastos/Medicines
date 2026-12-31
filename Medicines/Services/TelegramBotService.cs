@@ -51,7 +51,7 @@ namespace Medicines.Services
 
             • <b>/start [username]</b> - Inicia a interação com o bot e registra o usuário com o nome de usuário especificado.
             • <b>/rename [novo username]</b> - Altera o nome de usuário registrado.
-            • <b>/add [remédio] [quantidade] [horário]</b> - Adiciona um remédio com a quantidade especificada e um horário para tomar.
+            • <b>/add [remédio] [quantidade] [horário]</b> - Adiciona um remédio com a quantidade especificada e um horário para tomar. Máximo de 1000 comprimidos.
             • <b>/remove [remédio]</b> - Remove um remédio da lista.
             • <b>/lookup [remédio]</b> - Procura por um remédio específico.
             • <b>/list</b> - Exibe a lista de remédios.

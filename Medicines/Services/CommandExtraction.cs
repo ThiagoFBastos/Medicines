@@ -12,6 +12,17 @@ namespace Medicines.Services
 {
     public class CommandExtraction: ICommandExtraction
     {
+        /// <summary>
+        /// A number too big for an int becomes the closest int, so the command is still valid and the service refuses it with the proper message.
+        /// </summary>
+        private static int ParseQuantity(string text)
+        {
+            if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int quantity))
+                return quantity;
+
+            return text.StartsWith('-') ? int.MinValue : int.MaxValue;
+        }
+
         private Command ExtractStartCommand(string text)
         {
             var match = Regex.Match(text, @"^/start\s+([A-Za-z0-9\._]+)$");
@@ -38,13 +49,13 @@ namespace Medicines.Services
 
         private Command ExtractAddCommand(string text)
         {
-            var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
+            var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+([0-9]+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
 
             if (!match.Success)
                 return new UnknownCommand();
 
             string medicine = match.Groups[1].Value;
-            int quantity = int.Parse(match.Groups[2].Value);
+            int quantity = ParseQuantity(match.Groups[2].Value);
             int hours = int.Parse(match.Groups[3].Value);
             int minutes = int.Parse(match.Groups[4].Value);
 
@@ -83,11 +94,7 @@ namespace Medicines.Services
                 return new UnknownCommand();
 
             string medicine = match.Groups[1].Value;
-            string quantityText = match.Groups[2].Value;
-
-            // A number too big for an int is still a valid command: the service refuses it with the proper message
-            if (!int.TryParse(quantityText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int quantity))
-                quantity = quantityText.StartsWith('-') ? int.MinValue : int.MaxValue;
+            int quantity = ParseQuantity(match.Groups[2].Value);
 
             return new PillsCommand(medicine, quantity);
         }

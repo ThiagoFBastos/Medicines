@@ -27,7 +27,7 @@
 <h3> Commands </h3>
 - <b>/start [username]</b> - Inicia a interação com o bot e registra o usuário com o nome de usuário especificado. <br>
 - <b>/rename [novo username]</b> - Altera o nome de usuário registrado. <br>
-- <b>/add [remédio] [quantidade] [horário] </b> - Adiciona um remédio com a quantidade especificada e um horário para tomar. <br>
+- <b>/add [remédio] [quantidade] [horário] </b> - Adiciona um remédio com a quantidade especificada e um horário para tomar. Máximo de 1000 comprimidos. <br>
 - <b>/remove [remédio]</b> - Remove um remédio da lista. <br>
 - <b>/lookup [remédio]</b> - Procura por um remédio específico. <br>
 - <b>/list</b> - Exibe a lista de remédios. <br>
