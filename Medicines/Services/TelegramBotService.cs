@@ -50,6 +50,7 @@ namespace Medicines.Services
             Os seguintes comandos estão disponíveis:
 
             • <b>/start [username]</b> - Inicia a interação com o bot e registra o usuário com o nome de usuário especificado.
+            • <b>/rename [novo username]</b> - Altera o nome de usuário registrado.
             • <b>/add [remédio] [quantidade] [horário]</b> - Adiciona um remédio com a quantidade especificada e um horário para tomar.
             • <b>/remove [remédio]</b> - Remove um remédio da lista.
             • <b>/lookup [remédio]</b> - Procura por um remédio específico.
@@ -94,6 +95,26 @@ namespace Medicines.Services
                     var errorDetails = UserStatusCodeTranslator.TranslateUserStatusCode(result.Error);
                     await _bot.SendMessage(msg.Chat, $"Ocorreu um erro ao recuperar as informações do usuário com id {msg.From.Id}\nMotivo: {errorDetails}");
                 }
+            }
+        }
+
+        private async Task RenameAsync(Message msg, UpdateType type, RenameCommand renameCommand)
+        {
+            if (msg is null)
+                return;
+
+            var username = renameCommand.Username;
+
+            var result = await _userService.UpdateUserAsync(msg.From!.Id, username);
+
+            if (result.IsSuccess)
+            {
+                await _bot.SendMessage(msg.Chat, $"{username}, seu nome de usuário foi atualizado");
+            }
+            else
+            {
+                var errorDetails = UserStatusCodeTranslator.TranslateUserStatusCode(result.Error);
+                await _bot.SendMessage(msg.Chat, $"Não foi possível alterar o nome de usuário\nMotivo: {errorDetails}");
             }
         }
 
@@ -454,6 +475,7 @@ namespace Medicines.Services
                 await (_commandExtraction.Extract(msg.Text) switch
                 {   
                     StartCommand start => StartAsync(msg, type, start),
+                    RenameCommand rename => RenameAsync(msg, type, rename),
                     AddCommand add => AddAsync(msg, type, add),
                     RemoveCommand remove => RemoveAsync(msg, type, remove),
                     LookupCommand lookup => LookupAsync(msg, type, lookup),

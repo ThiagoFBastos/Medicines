@@ -23,6 +23,18 @@ namespace Medicines.Services
             return new StartCommand(username);
         }
 
+        private Command ExtractRenameCommand(string text)
+        {
+            var match = Regex.Match(text, @"^/rename\s+([A-Za-z0-9\._]+)$");
+
+            if (!match.Success)
+                return new UnknownCommand();
+
+            string username = match.Groups[1].Value;
+
+            return new RenameCommand(username);
+        }
+
         private Command ExtractAddCommand(string text)
         {
             var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
@@ -143,6 +155,10 @@ namespace Medicines.Services
             if (text.StartsWith("/start"))
             {
                 return ExtractStartCommand(text);
+            }
+            else if (text.StartsWith("/rename"))
+            {
+                return ExtractRenameCommand(text);
             }
             else if (text.StartsWith("/addtime")) // must come before /add
             {

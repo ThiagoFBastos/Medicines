@@ -46,6 +46,34 @@ namespace MedicinesTests
         }
 
         [Theory]
+        [InlineData("/rename usertest$")]
+        [InlineData("/rename")]
+        [InlineData("/rename user test")]
+        [InlineData("/renameusertest")]
+        public void RenameCommandInvalidTest(string command)
+        {
+            var commandExtraction = new CommandExtraction();
+
+            var result = commandExtraction.Extract(command);
+
+            Assert.IsType<UnknownCommand>(result);
+        }
+
+        [Theory]
+        [InlineData("usertest")]
+        [InlineData("user_test")]
+        [InlineData("usertest100")]
+        [InlineData("user.test100")]
+        public void RenameCommandSuccessTest(string username)
+        {
+            var commandExtraction = new CommandExtraction();
+
+            var result = commandExtraction.Extract($"    /rename     {username}    ");
+
+            Assert.Equal(new RenameCommand(username), result);
+        }
+
+        [Theory]
         [InlineData("/add medicine abc 00:00")]
         [InlineData("/add medicine 10a 00:00")]
         [InlineData("/add 1medicine 10 00:00")]

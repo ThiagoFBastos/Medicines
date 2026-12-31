@@ -26,6 +26,7 @@
 
 <h3> Commands </h3>
 - <b>/start [username]</b> - Inicia a interação com o bot e registra o usuário com o nome de usuário especificado. <br>
+- <b>/rename [novo username]</b> - Altera o nome de usuário registrado. <br>
 - <b>/add [remédio] [quantidade] [horário] </b> - Adiciona um remédio com a quantidade especificada e um horário para tomar. <br>
 - <b>/remove [remédio]</b> - Remove um remédio da lista. <br>
 - <b>/lookup [remédio]</b> - Procura por um remédio específico. <br>
@@ -46,6 +47,7 @@ Obs: the bot talks with the user in portuguese
 <h3> Examples</h3>
 
 - <b>/start usertest</b>
+- <b>/rename newusertest</b>
 - <b>/add dipirona 20 10:00</b>
 - <b>/remove dipirona</b>
 - <b>/lookup dipirona</b>

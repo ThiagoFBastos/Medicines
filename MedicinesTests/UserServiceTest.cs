@@ -387,6 +387,8 @@ namespace MedicinesTests
             Assert.True(result.IsSuccess);
             Assert.True(result.Value);
 
+            userRepository.Verify(u => u.UpdateUser(It.Is<User>(x => x.UserId == userId && x.Username == newUsername)), Times.Once);
+
             userRepository.VerifyAll();
             _repositoryManager.VerifyAll();
         }
