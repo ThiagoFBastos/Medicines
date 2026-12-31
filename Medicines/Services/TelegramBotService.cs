@@ -472,7 +472,17 @@ namespace Medicines.Services
 
             try
             {
-                await (_commandExtraction.Extract(msg.Text) switch
+                var command = _commandExtraction.Extract(msg.Text);
+
+                var blockMessage = await RegistrationGuard.GetBlockMessageAsync(command, msg.From!.Id, _userService);
+
+                if (blockMessage is not null)
+                {
+                    await _bot.SendMessage(msg.Chat, blockMessage);
+                    return;
+                }
+
+                await (command switch
                 {   
                     StartCommand start => StartAsync(msg, type, start),
                     RenameCommand rename => RenameAsync(msg, type, rename),
