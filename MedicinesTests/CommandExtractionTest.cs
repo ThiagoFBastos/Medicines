@@ -393,19 +393,40 @@ namespace MedicinesTests
         [InlineData(" medicine")]
         [InlineData(" 10:00")]
         [InlineData("medicine 10:00")]
-        [InlineData(" 1medicine 10:00")]
-        [InlineData(" medic$ine 10:00")]
+        [InlineData("   10:00")]
+        [InlineData(" medic$ine")]
+        [InlineData(" medic$ine 24:00")]
         [InlineData(" medicine 1:00")]
         [InlineData(" medicine 24:00")]
         [InlineData(" medicine 10:60")]
         [InlineData(" medicine 10:00 11:00")]
-        [InlineData(" medicine 10 10:00")]
         public void AddAndRemoveTimeCommandInvalidTest(string arguments)
         {
             var commandExtraction = new CommandExtraction();
 
             Assert.IsType<UnknownCommand>(commandExtraction.Extract("/addtime" + arguments));
             Assert.IsType<UnknownCommand>(commandExtraction.Extract("/removetime" + arguments));
+        }
+
+        [Theory]
+        [InlineData("/removetime 1medicine 10:00")]
+        [InlineData("/removetime medic$ine 10:00")]
+        [InlineData("/removetime medicine 10 10:00")]
+        public void RemoveTimeCommandInvalidTest(string command)
+        {
+            Assert.IsType<UnknownCommand>(new CommandExtraction().Extract(command));
+        }
+
+        [Theory]
+        [InlineData("medic$ine")]
+        [InlineData("1medicine")]
+        [InlineData("medicine 12")]
+        [InlineData("medicine\nmedic$ine")]
+        public void AddTimeCommandInvalidNameTest(string medicine)
+        {
+            var result = new CommandExtraction().Extract($"  /addtime   {medicine}   10:30  ");
+
+            Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
         }
 
         [Theory]
