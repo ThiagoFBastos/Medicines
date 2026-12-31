@@ -59,7 +59,7 @@ namespace Medicines.Services
             • <b>/addtime [remédio] [horário]</b> - Adiciona mais um horário a um remédio existente.
             • <b>/removetime [remédio] [horário]</b> - Remove um dos horários de um remédio existente.
             • <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um.
-            • <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente.
+            • <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. Máximo de 1000 comprimidos.
             • <b>/help</b> - Exibe esta mensagem de ajuda.
 
             O lembrete se repete a cada 5 minutos, até 3 vezes, ou até você tocar em <b>Parar lembrete</b>. Os comprimidos são descontados automaticamente em cada horário; o botão apenas para o lembrete.

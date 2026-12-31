@@ -274,6 +274,33 @@ namespace MedicinesTests
         }
 
         [Fact]
+        public async Task UpdateToMaximumPillsTest()
+        {
+            var medicine = SetupMedicine(Morning);
+
+            var result = await CreateService().UpdateMedicineAsync(Name, 1000, UserId);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(1000, medicine.PillsQuantity);
+            _medicines.Verify(m => m.UpdateMedicine(medicine), Times.Once);
+            _manager.Verify(m => m.SaveAsync(), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(1001)]
+        [InlineData(int.MaxValue)]
+        public async Task UpdateToTooManyPillsTest(int pillsQuantity)
+        {
+            var medicine = SetupMedicine(Morning);
+
+            var result = await CreateService().UpdateMedicineAsync(Name, pillsQuantity, UserId);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED, result.Error);
+            VerifyNothingChanged(medicine);
+        }
+
+        [Fact]
         public async Task AddPillsSettlesConsumptionTest()
         {
             var medicine = SetupMedicine(Morning, Night);

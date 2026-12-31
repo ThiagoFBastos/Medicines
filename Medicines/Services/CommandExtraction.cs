@@ -146,13 +146,13 @@ namespace Medicines.Services
 
         private Command ExtractUpdateCommand(string text)
         {
-            var match = Regex.Match(text, @"^/update\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)$");
+            var match = Regex.Match(text, @"^/update\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+([0-9]+)$");
 
             if(!match.Success)
                 return new UnknownCommand();
 
             string medicine = match.Groups[1].Value;
-            int quantity = int.Parse(match.Groups[2].Value);
+            int quantity = ParseQuantity(match.Groups[2].Value);
 
             return new UpdateCommand(medicine, quantity);
         }

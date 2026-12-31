@@ -13,7 +13,7 @@ namespace Medicines.Services
 {
     public class MedicinesService : IMedicinesService
     {
-        /// <summary>Maximum number of pills that can be added or removed at once.</summary>
+        /// <summary>Maximum number of pills that can be informed in a single command.</summary>
         public const int MaxPillsPerOperation = 1000;
 
         private readonly IRepositoryManager _repositoryManager;
@@ -223,6 +223,12 @@ namespace Medicines.Services
         {
             try
             {
+                if (pillsQuantity > MaxPillsPerOperation)
+                {
+                    _logger.LogInformation($"The number of pills informed for medicine {name} for user {userId} exceeds the limit of {MaxPillsPerOperation} per operation");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED);
+                }
+
                 var medicine = await _repositoryManager.MedicineRepository.GetMedicineByNameAsync(name, userId);
 
                 if (medicine is null)

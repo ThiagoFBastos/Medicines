@@ -27,7 +27,7 @@ namespace Medicines.Utils
                 EMedicinesStatusCode.SCHEDULE_NOT_FOUND => $"O remédio {name} não possui esse horário.",
                 EMedicinesStatusCode.SCHEDULE_LAST_ONE => $"Esse é o único horário do remédio {name}. Use /schedule para trocá-lo ou /remove para remover o remédio.",
                 EMedicinesStatusCode.SCHEDULE_AMBIGUOUS => $"O remédio {name} possui mais de um horário. Informe qual deseja trocar: /schedule {name} [horário atual] [novo horário]",
-                EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED => $"Só é possível adicionar ou remover até {MedicinesService.MaxPillsPerOperation} comprimidos por vez.",
+                EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED => $"Só é possível informar até {MedicinesService.MaxPillsPerOperation} comprimidos por vez.",
                 EMedicinesStatusCode.PILLS_BELOW_ZERO => $"A operação não foi realizada: o total de comprimidos do remédio {name} ficaria menor que zero.",
                 EMedicinesStatusCode.PILLS_LIMIT_EXCEEDED => $"A operação não foi realizada: o total de comprimidos do remédio {name} ultrapassaria o limite máximo de {int.MaxValue}.",
                 _ => "Código de status desconhecido."

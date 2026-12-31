@@ -100,6 +100,7 @@ namespace MedicinesTests
         }
 
         [Theory]
+        [InlineData("medicine", 1, 15, 0)]
         [InlineData("medicine", 10, 15, 0)]
         [InlineData("medicine", 100, 15, 0)]
         [InlineData("medicine", 1000, 15, 0)]
@@ -351,6 +352,7 @@ namespace MedicinesTests
         [InlineData("/update medic$ine 30")]
         [InlineData("/update medicine -30")]
         [InlineData("/update medicine 30.5")]
+        [InlineData("/update medicine \u0661\u0660")] // 10 in Arabic digits
         [InlineData("/update medicine 30a")]
         [InlineData("/update medicine 30 10:00")]
         [InlineData("/update medicine 10:00")]
@@ -367,7 +369,10 @@ namespace MedicinesTests
         }
 
         [Theory]
+        [InlineData("medicine", 1)]
         [InlineData("medicine", 30)]
+        [InlineData("medicine", 895)]
+        [InlineData("medicine", 1000)]
         [InlineData("more than one word", 0)]
         [InlineData("more3 than1 one2 word3", 10)]
         [InlineData("moré3 thân1 õne2 wòrd3", 5)]
@@ -386,6 +391,14 @@ namespace MedicinesTests
             Assert.NotNull(update);
             Assert.Equal(update.Medicine, medicine);
             Assert.Equal(update.PillsQuantity, pillsQuantity);
+        }
+
+        [Fact]
+        public void UpdateCommandNumberTooBigTest()
+        {
+            var result = new CommandExtraction().Extract("/update medicine 99999999999999999999");
+
+            Assert.Equal(new UpdateCommand("medicine", int.MaxValue), result);
         }
 
         [Theory]
