@@ -23,6 +23,7 @@ namespace Medicines.Enums
         SCHEDULE_AMBIGUOUS,
         PILLS_PER_OPERATION_EXCEEDED,
         PILLS_BELOW_ZERO,
-        PILLS_LIMIT_EXCEEDED
+        PILLS_LIMIT_EXCEEDED,
+        PILLS_NEGATIVE
     }
 }

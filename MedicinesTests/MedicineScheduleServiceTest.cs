@@ -99,6 +99,20 @@ namespace MedicinesTests
             _manager.Verify(m => m.SaveAsync(), Times.Never);
         }
 
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(-1001)]
+        [InlineData(int.MinValue)]
+        public async Task AddMedicineWithNegativePillsTest(int pillsQuantity)
+        {
+            var result = await CreateService().AddMedicineAsync(Name, pillsQuantity, Morning, UserId);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(EMedicinesStatusCode.PILLS_NEGATIVE, result.Error);
+            _medicines.Verify(m => m.AddMedicine(It.IsAny<Medicine>()), Times.Never);
+            _manager.Verify(m => m.SaveAsync(), Times.Never);
+        }
+
         [Fact]
         public async Task NewTimesDoNotRemindTheDoseThatJustPassedTest()
         {

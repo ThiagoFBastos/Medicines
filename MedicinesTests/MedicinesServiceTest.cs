@@ -63,7 +63,7 @@ namespace MedicinesTests
         {
             const string medicineName = "dipirona $";
             const long userId = -1;
-            const int pillsQuantity = -30;
+            const int pillsQuantity = 30;
             var scheduledTime = new TimeOnly(5, 30);
 
             var medicineRepository = new Mock<IMedicineRepository>();

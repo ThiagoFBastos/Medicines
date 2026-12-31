@@ -49,7 +49,7 @@ namespace Medicines.Services
 
         private Command ExtractAddCommand(string text)
         {
-            var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+([0-9]+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
+            var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
 
             if (!match.Success)
                 return new UnknownCommand();

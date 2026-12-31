@@ -77,7 +77,9 @@ namespace MedicinesTests
         [InlineData("/add medicine abc 00:00")]
         [InlineData("/add medicine 10a 00:00")]
         [InlineData("/add 1medicine 10 00:00")]
-        [InlineData("/add medicine -10 00:00")]
+        [InlineData("/add medicine --10 00:00")]
+        [InlineData("/add medicine - 10 00:00")]
+        [InlineData("/add medicine -10.5 00:00")]
         [InlineData("/add medicine 10.5 00:00")]
         [InlineData("/add medicine \u0661\u0660 10:00")] // 10 in Arabic digits
         [InlineData("/add more than one word 10 12")]
@@ -107,6 +109,8 @@ namespace MedicinesTests
         [InlineData("more than one word", 0, 16, 30)]
         [InlineData("more3 than1 one2 word3", 0, 16, 30)]
         [InlineData("moré3 thân1 õne2 wòrd3", 0, 16, 30)]
+        [InlineData("medicine", -1, 15, 0)]
+        [InlineData("more than one word", -1000, 16, 30)]
         public void AddCommandSuccessTest(string medicine, int pillsQuantitity, int hours, int minutes)
         {
             var commandExtraction = new CommandExtraction();
@@ -125,12 +129,14 @@ namespace MedicinesTests
             Assert.Equal(add.Minutes, minutes);
         }
 
-        [Fact]
-        public void AddCommandNumberTooBigTest()
+        [Theory]
+        [InlineData("99999999999999999999", int.MaxValue)]
+        [InlineData("-99999999999999999999", int.MinValue)]
+        public void AddCommandNumberTooBigTest(string number, int expectedQuantity)
         {
-            var result = new CommandExtraction().Extract("/add medicine 99999999999999999999 10:30");
+            var result = new CommandExtraction().Extract($"/add medicine {number} 10:30");
 
-            Assert.Equal(new AddCommand("medicine", int.MaxValue, 10, 30), result);
+            Assert.Equal(new AddCommand("medicine", expectedQuantity, 10, 30), result);
         }
 
         [Theory]

@@ -30,6 +30,7 @@ namespace Medicines.Utils
                 EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED => $"Só é possível informar até {MedicinesService.MaxPillsPerOperation} comprimidos por vez.",
                 EMedicinesStatusCode.PILLS_BELOW_ZERO => $"A operação não foi realizada: o total de comprimidos do remédio {name} ficaria menor que zero.",
                 EMedicinesStatusCode.PILLS_LIMIT_EXCEEDED => $"A operação não foi realizada: o total de comprimidos do remédio {name} ultrapassaria o limite máximo de {int.MaxValue}.",
+                EMedicinesStatusCode.PILLS_NEGATIVE => "A quantidade de comprimidos deve ser um número não-negativo (zero ou maior).",
                 _ => "Código de status desconhecido."
             };
         }
