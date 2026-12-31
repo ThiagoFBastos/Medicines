@@ -317,8 +317,11 @@ namespace MedicinesTests
         }
 
         [Theory]
-        [InlineData("/schedule 1medicine 10:00")]
-        [InlineData("/schedule medic$ine 10:00")]
+        [InlineData("/schedule medic$ine")]
+        [InlineData("/schedule medic$ine 24:00 10:00")]
+        [InlineData("/schedule medic$ine 08:00 09:00 10:00")]
+        [InlineData("/schedule 16:00 17:00")]
+        [InlineData("/schedule   16:00")]
         [InlineData("/schedule medicine 10:0")]
         [InlineData("/schedule medicine 1:00")]
         [InlineData("/schedule medicine 10:00a")]
@@ -340,6 +343,20 @@ namespace MedicinesTests
             var result = commandExtraction.Extract(command);
 
             Assert.IsType<UnknownCommand>(result);
+        }
+
+        [Theory]
+        [InlineData("medic$ine")]
+        [InlineData("1medicine")]
+        [InlineData("medicine 12")]
+        [InlineData("medicine\nmedic$ine")]
+        public void ScheduleCommandInvalidNameTest(string medicine)
+        {
+            var commandExtraction = new CommandExtraction();
+            var expected = new InvalidMedicineNameCommand(medicine);
+
+            Assert.Equal(expected, commandExtraction.Extract($"  /schedule   {medicine}   10:30  "));
+            Assert.Equal(expected, commandExtraction.Extract($"  /schedule   {medicine}   08:15   21:45  "));
         }
 
         [Theory]

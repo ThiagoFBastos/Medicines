@@ -123,7 +123,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/schedule\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)(?:\s+([01][0-9]|2[0-3]):([0-5][0-9]))?\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
 
             if(!match.Success)
-                return new UnknownCommand();
+                return ExtractInvalidMedicineName(text, "/schedule", @"(?:\s+(?:[01][0-9]|2[0-3]):[0-5][0-9]){1,2}");
 
             string medicine = match.Groups[1].Value;
             TimeOnly? currentTime = match.Groups[2].Success
