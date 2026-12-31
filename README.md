@@ -39,6 +39,7 @@
 - <b>/help</b> - Exibe esta mensagem de ajuda. <br>
 <br>
 É preciso se registrar com <b>/start [username]</b> antes de usar os demais comandos. <br>
+O nome do remédio pode ter letras e números, com cada palavra começando por uma letra. Exemplo: vitamina D3. <br>
 O bot envia um lembrete em cada horário cadastrado (horário de São Paulo). O lembrete se repete a cada 5 minutos, até 3 vezes, ou até você tocar em <b>Parar lembrete</b>. <br>
 Os comprimidos são descontados automaticamente em cada horário; o botão apenas para o lembrete. <br>
 Quando restam menos de 5 comprimidos de um remédio, o bot avisa a cada 2 horas, das 8h às 22h, até que ele seja reabastecido. Esse aviso chega sem som, para que só a hora do remédio faça barulho. <br>

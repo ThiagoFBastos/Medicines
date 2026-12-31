@@ -63,6 +63,8 @@ namespace Medicines.Services
             • <b>/update [remédio] [quantidade]</b> - Define a quantidade de um remédio existente. Máximo de 1000 comprimidos. Se não encontrar o remédio, sugere até 5 com nomes parecidos.
             • <b>/help</b> - Exibe esta mensagem de ajuda.
 
+            O nome do remédio pode ter letras e números, com cada palavra começando por uma letra. Exemplo: vitamina D3.
+
             O lembrete se repete a cada 5 minutos, até 3 vezes, ou até você tocar em <b>Parar lembrete</b>. Os comprimidos são descontados automaticamente em cada horário; o botão apenas para o lembrete.
             """);
         }
