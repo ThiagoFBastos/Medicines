@@ -140,10 +140,9 @@ namespace MedicinesTests
         }
 
         [Theory]
-        [InlineData("/remove 1medicine")]
-        [InlineData("/remove medic$ine")]
         [InlineData("/remove ")]
         [InlineData("/remove")]
+        [InlineData("/removemedic$ine")]
         [InlineData("")]
         public void RemoveCommandInvalidTest(string command)
         {
@@ -152,6 +151,18 @@ namespace MedicinesTests
             var result = commandExtraction.Extract(command);
 
             Assert.IsType<UnknownCommand>(result);
+        }
+
+        [Theory]
+        [InlineData("medic$ine")]
+        [InlineData("1medicine")]
+        [InlineData("medicine 12")]
+        [InlineData("medicine\nmedic$ine")]
+        public void RemoveCommandInvalidNameTest(string medicine)
+        {
+            var result = new CommandExtraction().Extract($"  /remove   {medicine}  ");
+
+            Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
         }
 
         [Theory]

@@ -503,6 +503,7 @@ namespace Medicines.Services
                     RemoveTimeCommand removeTime => RemoveTimeAsync(msg, type, removeTime),
                     UpdateCommand update => UpdateAsync(msg, type, update),
                     HelpCommand help => Help(msg.Chat, type, help),
+                    InvalidMedicineNameCommand invalidName => _bot.SendMessage(msg.Chat, InvalidMedicineNameMessage.Get(invalidName.Medicine)),
                     _ => Help(msg.Chat, type, new HelpCommand())
                 });
             }

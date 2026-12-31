@@ -67,7 +67,13 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/remove\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)$");
 
             if(!match.Success)
-                return new UnknownCommand();
+            {
+                var invalidNameMatch = Regex.Match(text, @"^/remove\s+(.+)$", RegexOptions.Singleline);
+
+                return invalidNameMatch.Success
+                    ? new InvalidMedicineNameCommand(invalidNameMatch.Groups[1].Value)
+                    : new UnknownCommand();
+            }
 
             string medicine = match.Groups[1].Value;
 
