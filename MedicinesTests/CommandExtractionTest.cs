@@ -192,7 +192,10 @@ namespace MedicinesTests
         [Theory]
         [InlineData("/pills 1medicine 1")]
         [InlineData("/pills medic$ine 1")]
-        [InlineData("/pills medicine -1")]
+        [InlineData("/pills medicine --1")]
+        [InlineData("/pills medicine - 1")]
+        [InlineData("/pills medicine -")]
+        [InlineData("/pills medicine -1.5")]
         [InlineData("/pills medicine 1.5")]
         [InlineData("/pills medicine x")]
         [InlineData("/pills medicine")]
@@ -212,6 +215,8 @@ namespace MedicinesTests
         [InlineData("more than one word", 0)]
         [InlineData("more3 than1 one2 word3", 10)]
         [InlineData("moré3 thân1 õne2 wòrd3", 5)]
+        [InlineData("medicine", -1)]
+        [InlineData("more than one word", -1000)]
         public void PillsCommandSuccessTest(string medicine, int pillsQuantity)
         {
             var commandExtraction = new CommandExtraction();
@@ -226,6 +231,16 @@ namespace MedicinesTests
             Assert.NotNull(pills);
             Assert.Equal(pills.Medicine, medicine);
             Assert.Equal(pills.PillsQuantity, pillsQuantity);
+        }
+
+        [Theory]
+        [InlineData("99999999999999999999", int.MaxValue)]
+        [InlineData("-99999999999999999999", int.MinValue)]
+        public void PillsCommandNumberTooBigTest(string quantity, int expectedQuantity)
+        {
+            var result = new CommandExtraction().Extract($"/pills medicine {quantity}");
+
+            Assert.Equal(new PillsCommand("medicine", expectedQuantity), result);
         }
 
         [Theory]

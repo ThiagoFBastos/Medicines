@@ -13,6 +13,9 @@ namespace Medicines.Services
 {
     public class MedicinesService : IMedicinesService
     {
+        /// <summary>Maximum number of pills that can be added or removed at once.</summary>
+        public const int MaxPillsPerOperation = 1000;
+
         private readonly IRepositoryManager _repositoryManager;
         private readonly ILogger<MedicinesService> _logger;
         private readonly TimeProvider _timeProvider;
@@ -84,6 +87,12 @@ namespace Medicines.Services
         {
             try
             {
+                if (pillsQuantity is < -MaxPillsPerOperation or > MaxPillsPerOperation)
+                {
+                    _logger.LogInformation($"The number of pills informed for medicine {name} for user {userId} exceeds the limit of {MaxPillsPerOperation} per operation");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED);
+                }
+
                 var medicine = await _repositoryManager.MedicineRepository.GetMedicineByNameAsync(name, userId);
 
                 if (medicine is null)
@@ -92,8 +101,23 @@ namespace Medicines.Services
                     return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.MEDICINE_NOT_FOUND);
                 }
 
-                medicine.SettlePills(_timeProvider.GetUtcNow());
-                medicine.PillsQuantity += pillsQuantity;
+                var now = _timeProvider.GetUtcNow();
+                long total = (long)medicine.RemainingPills(now) + pillsQuantity;
+
+                if (total < 0)
+                {
+                    _logger.LogInformation($"The number of pills for medicine {name} for user {userId} would be less than zero");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.PILLS_BELOW_ZERO);
+                }
+
+                if (total > int.MaxValue)
+                {
+                    _logger.LogInformation($"The number of pills for medicine {name} for user {userId} would exceed the maximum of {int.MaxValue}");
+                    return Result<bool, EMedicinesStatusCode>.Failure(EMedicinesStatusCode.PILLS_LIMIT_EXCEEDED);
+                }
+
+                medicine.SettlePills(now);
+                medicine.PillsQuantity = (int)total;
 
                 if(!medicine.IsValid())
                 {

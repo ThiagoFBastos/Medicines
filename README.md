@@ -31,7 +31,7 @@
 - <b>/remove [remédio]</b> - Remove um remédio da lista. <br>
 - <b>/lookup [remédio]</b> - Procura por um remédio específico. <br>
 - <b>/list</b> - Exibe a lista de remédios. <br>
-- <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente. <br>
+- <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente, ou remove se for negativa. Máximo de 1000 por vez. <br>
 - <b>/addtime [remédio] [horário]</b> - Adiciona mais um horário a um remédio existente. <br>
 - <b>/removetime [remédio] [horário]</b> - Remove um dos horários de um remédio existente. <br>
 - <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um. <br>
@@ -54,6 +54,7 @@ Obs: the bot talks with the user in portuguese
 - <b>/lookup dipirona</b>
 - <b>/list</b>
 - <b>/pills dipirona 5</b>
+- <b>/pills dipirona -5</b>
 - <b>/addtime dipirona 20:00</b>
 - <b>/removetime dipirona 20:00</b>
 - <b>/schedule dipirona 13:00</b>

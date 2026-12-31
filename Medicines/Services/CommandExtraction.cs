@@ -2,6 +2,7 @@
 using Medicines.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -76,13 +77,17 @@ namespace Medicines.Services
 
         private Command ExtractPillsCommand(string text)
         {
-            var match = Regex.Match(text, @"^/pills\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(\d+)$");
+            var match = Regex.Match(text, @"^/pills\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)$");
 
             if(!match.Success)
                 return new UnknownCommand();
 
             string medicine = match.Groups[1].Value;
-            int quantity = int.Parse(match.Groups[2].Value);
+            string quantityText = match.Groups[2].Value;
+
+            // A number too big for an int is still a valid command: the service refuses it with the proper message
+            if (!int.TryParse(quantityText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int quantity))
+                quantity = quantityText.StartsWith('-') ? int.MinValue : int.MaxValue;
 
             return new PillsCommand(medicine, quantity);
         }

@@ -55,7 +55,7 @@ namespace Medicines.Services
             • <b>/remove [remédio]</b> - Remove um remédio da lista.
             • <b>/lookup [remédio]</b> - Procura por um remédio específico.
             • <b>/list</b> - Exibe a lista de remédios.
-            • <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente.
+            • <b>/pills [remédio] [quantidade]</b> - Adiciona uma quantidade de comprimidos a um remédio existente, ou remove se for negativa. Máximo de 1000 por vez.
             • <b>/addtime [remédio] [horário]</b> - Adiciona mais um horário a um remédio existente.
             • <b>/removetime [remédio] [horário]</b> - Remove um dos horários de um remédio existente.
             • <b>/schedule [remédio] [horário atual] [novo horário]</b> - Troca um horário de um remédio existente. O horário atual pode ser omitido se houver apenas um.
@@ -305,7 +305,8 @@ namespace Medicines.Services
 
             if (addPillsResult.IsSuccess)
             {
-                await _bot.SendMessage(msg.Chat, $"{username}, {pills} comprimidos do remédio {medicine} foram adicionados");
+                var action = pills < 0 ? "removidos" : "adicionados";
+                await _bot.SendMessage(msg.Chat, $"{username}, {Math.Abs(pills)} comprimidos do remédio {medicine} foram {action}");
             }
             else
             {

@@ -261,6 +261,49 @@ namespace MedicinesTests
             Assert.Equal(38, medicine.RemainingPills(Noon));
         }
 
+        // One dose was taken since the pills were counted, so there is one pill less than the initial quantity
+        [Theory]
+        [InlineData(30, -10, 19)]
+        [InlineData(30, -29, 0)]
+        [InlineData(1001, -1000, 0)]
+        [InlineData(30, 1000, 1029)]
+        [InlineData(int.MaxValue, 1, int.MaxValue)]
+        public async Task AddPillsWithinLimitsTest(int initialQuantity, int pillsToAdd, int expectedQuantity)
+        {
+            var medicine = SetupMedicine(Morning);
+            medicine.PillsQuantity = initialQuantity;
+
+            var result = await CreateService().AddMedicinePillsAsync(Name, pillsToAdd, UserId);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(expectedQuantity, medicine.PillsQuantity);
+            Assert.Equal(Noon, medicine.PillsCountedAt);
+            _medicines.Verify(m => m.UpdateMedicine(medicine), Times.Once);
+            _manager.Verify(m => m.SaveAsync(), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(30, 1001, EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED)]
+        [InlineData(30, -1001, EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED)]
+        [InlineData(30, int.MaxValue, EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED)]
+        [InlineData(30, int.MinValue, EMedicinesStatusCode.PILLS_PER_OPERATION_EXCEEDED)]
+        [InlineData(30, -30, EMedicinesStatusCode.PILLS_BELOW_ZERO)]
+        [InlineData(int.MaxValue, 2, EMedicinesStatusCode.PILLS_LIMIT_EXCEEDED)]
+        public async Task AddPillsOutOfLimitsTest(int initialQuantity, int pillsToAdd, EMedicinesStatusCode expectedError)
+        {
+            var medicine = SetupMedicine(Morning);
+            medicine.PillsQuantity = initialQuantity;
+
+            var result = await CreateService().AddMedicinePillsAsync(Name, pillsToAdd, UserId);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(expectedError, result.Error);
+            Assert.Equal(initialQuantity, medicine.PillsQuantity);
+            Assert.Equal(Noon.AddDays(-1), medicine.PillsCountedAt);
+            _medicines.Verify(m => m.UpdateMedicine(It.IsAny<Medicine>()), Times.Never);
+            _manager.Verify(m => m.SaveAsync(), Times.Never);
+        }
+
         [Fact]
         public async Task GetMedicineOrdersSchedulesTest()
         {

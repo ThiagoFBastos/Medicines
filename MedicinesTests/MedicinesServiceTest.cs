@@ -167,7 +167,7 @@ namespace MedicinesTests
             Guid id = Guid.NewGuid();
             const string medicineName = "dipirona$";
             const long userId = 1;
-            const int pillsToAdd = -10;
+            const int pillsToAdd = 10;
             var scheduleTime = new TimeOnly(5, 30);
 
             var medicine = new Medicine
