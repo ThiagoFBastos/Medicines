@@ -249,14 +249,8 @@ namespace MedicinesTests
 
         [Theory]
         [InlineData("/pills medic$ine")]
-        [InlineData("/pills medic$ine abc")]
         [InlineData("/pills   10")]
-        [InlineData("/pills medicine --1")]
-        [InlineData("/pills medicine - 1")]
-        [InlineData("/pills medicine -")]
-        [InlineData("/pills medicine -1.5")]
-        [InlineData("/pills medicine 1.5")]
-        [InlineData("/pills medicine x")]
+        [InlineData("/pills - 10")]
         [InlineData("/pills medicine")]
         [InlineData("/pills")]
         [InlineData("")]
@@ -281,6 +275,26 @@ namespace MedicinesTests
             var result = new CommandExtraction().Extract($"  /pills   {medicine}   {quantity}  ");
 
             Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
+        }
+
+        [Theory]
+        [InlineData("medicine", "x")]
+        [InlineData("medicine", "1.5")]
+        [InlineData("medicine", "1,5")]
+        [InlineData("medicine", "-1.5")]
+        [InlineData("medicine", "--1")]
+        [InlineData("medicine", "- 1")]
+        [InlineData("medicine", "-")]
+        [InlineData("medicine", "+5")]
+        [InlineData("medicine", "10a")]
+        [InlineData("medicine", "\u0661\u0660")] // 10 in Arabic digits
+        [InlineData("more than one word", "x")]
+        [InlineData("medic$ine", "abc")] // the quantity comes before the name
+        public void PillsCommandInvalidQuantityTest(string medicine, string quantity)
+        {
+            var result = new CommandExtraction().Extract($"  /pills   {medicine}   {quantity}  ");
+
+            Assert.Equal(new InvalidPillsQuantityCommand(quantity), result);
         }
 
         [Theory]

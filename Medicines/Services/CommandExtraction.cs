@@ -42,6 +42,20 @@ namespace Medicines.Services
             return new InvalidMedicineNameCommand(medicine);
         }
 
+        /// <summary>
+        /// Explains why a command with a pills quantity wasn't recognized: the quantity isn't an integer, the medicine name is invalid, or the command as a whole is unknown.
+        /// </summary>
+        private static Command ExtractInvalidArguments(string text, string commandName, string timePattern = "")
+        {
+            // A minus sign apart from the number is still part of the quantity
+            var match = Regex.Match(text, $@"^{commandName}\s+(\S.*?)\s+((?:-\s+)?\S+){timePattern}$", RegexOptions.Singleline);
+
+            if (match.Success && !Regex.IsMatch(match.Groups[2].Value, "^-?[0-9]+$"))
+                return new InvalidPillsQuantityCommand(match.Groups[2].Value);
+
+            return ExtractInvalidMedicineName(text, commandName, @"\s+-?[0-9]+" + timePattern);
+        }
+
         private Command ExtractStartCommand(string text)
         {
             var match = Regex.Match(text, @"^/start\s+([A-Za-z0-9\._]+)$");
@@ -110,7 +124,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/pills\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)$");
 
             if(!match.Success)
-                return ExtractInvalidMedicineName(text, "/pills", @"\s+-?[0-9]+");
+                return ExtractInvalidArguments(text, "/pills");
 
             string medicine = match.Groups[1].Value;
             int quantity = ParseQuantity(match.Groups[2].Value);
