@@ -74,18 +74,13 @@ namespace MedicinesTests
         }
 
         [Theory]
-        [InlineData("/add medicine abc 00:00")]
-        [InlineData("/add medicine 10a 00:00")]
+        [InlineData("/add medicine abc 24:30")]
         [InlineData("/add medic$ine")]
-        [InlineData("/add medic$ine abc 10:00")]
         [InlineData("/add medic$ine 10 24:30")]
         [InlineData("/add medicine 08:00 10 09:00")]
+        [InlineData("/add medicine 10:00")]
         [InlineData("/add   10 08:00")]
-        [InlineData("/add medicine --10 00:00")]
-        [InlineData("/add medicine - 10 00:00")]
-        [InlineData("/add medicine -10.5 00:00")]
-        [InlineData("/add medicine 10.5 00:00")]
-        [InlineData("/add medicine \u0661\u0660 10:00")] // 10 in Arabic digits
+        [InlineData("/add - 10 08:00")]
         [InlineData("/add more than one word 10 12")]
         [InlineData("/addmedicine1012:00")]
         [InlineData("/add medicine 10 2:00")]
@@ -117,6 +112,28 @@ namespace MedicinesTests
             var result = new CommandExtraction().Extract($"  /add   {medicine}   {quantity}  10:30  ");
 
             Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
+        }
+
+        [Theory]
+        [InlineData("medicine", "abc")]
+        [InlineData("medicine", "10a")]
+        [InlineData("medicine", "10.5")]
+        [InlineData("medicine", "10,5")]
+        [InlineData("medicine", "-10.5")]
+        [InlineData("medicine", "--10")]
+        [InlineData("medicine", "- 10")]
+        [InlineData("medicine", "-")]
+        [InlineData("medicine", "+10")]
+        [InlineData("medicine", "08:00")]
+        [InlineData("medicine 10", "08:00")]
+        [InlineData("medicine", "\u0661\u0660")] // 10 in Arabic digits
+        [InlineData("more than one word", "abc")]
+        [InlineData("medic$ine", "abc")] // the quantity comes before the name
+        public void AddCommandInvalidQuantityTest(string medicine, string quantity)
+        {
+            var result = new CommandExtraction().Extract($"  /add   {medicine}   {quantity}   10:30  ");
+
+            Assert.Equal(new InvalidPillsQuantityCommand(quantity), result);
         }
 
         [Theory]

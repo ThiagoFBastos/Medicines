@@ -85,7 +85,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/add\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)\s+([01][0-9]|2[0-3]):([0-5][0-9])$");
 
             if (!match.Success)
-                return ExtractInvalidMedicineName(text, "/add", @"\s+-?[0-9]+\s+(?:[01][0-9]|2[0-3]):[0-5][0-9]");
+                return ExtractInvalidArguments(text, "/add", @"\s+(?:[01][0-9]|2[0-3]):[0-5][0-9]");
 
             string medicine = match.Groups[1].Value;
             int quantity = ParseQuantity(match.Groups[2].Value);
