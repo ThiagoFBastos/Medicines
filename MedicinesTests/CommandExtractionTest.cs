@@ -455,16 +455,8 @@ namespace MedicinesTests
 
         [Theory]
         [InlineData("/update medic$ine")]
-        [InlineData("/update medic$ine abc")]
         [InlineData("/update   30")]
-        [InlineData("/update medicine --30")]
-        [InlineData("/update medicine - 30")]
-        [InlineData("/update medicine -30.5")]
-        [InlineData("/update medicine 30.5")]
-        [InlineData("/update medicine \u0661\u0660")] // 10 in Arabic digits
-        [InlineData("/update medicine 30a")]
-        [InlineData("/update medicine 30 10:00")]
-        [InlineData("/update medicine 10:00")]
+        [InlineData("/update - 30")]
         [InlineData("/update medicine")]
         [InlineData("/update")]
         [InlineData("")]
@@ -489,6 +481,28 @@ namespace MedicinesTests
             var result = new CommandExtraction().Extract($"  /update   {medicine}   {quantity}  ");
 
             Assert.Equal(new InvalidMedicineNameCommand(medicine), result);
+        }
+
+        [Theory]
+        [InlineData("medicine", "abc")]
+        [InlineData("medicine", "30.5")]
+        [InlineData("medicine", "30,5")]
+        [InlineData("medicine", "-30.5")]
+        [InlineData("medicine", "--30")]
+        [InlineData("medicine", "- 30")]
+        [InlineData("medicine", "-")]
+        [InlineData("medicine", "+30")]
+        [InlineData("medicine", "30a")]
+        [InlineData("medicine", "10:00")]
+        [InlineData("medicine 30", "10:00")]
+        [InlineData("medicine", "\u0661\u0660")] // 10 in Arabic digits
+        [InlineData("more than one word", "abc")]
+        [InlineData("medic$ine", "abc")] // the quantity comes before the name
+        public void UpdateCommandInvalidQuantityTest(string medicine, string quantity)
+        {
+            var result = new CommandExtraction().Extract($"  /update   {medicine}   {quantity}  ");
+
+            Assert.Equal(new InvalidPillsQuantityCommand(quantity), result);
         }
 
         [Theory]

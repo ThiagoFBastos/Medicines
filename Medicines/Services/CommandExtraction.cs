@@ -182,7 +182,7 @@ namespace Medicines.Services
             var match = Regex.Match(text, @"^/update\s+([\p{L}][\p{L}\d]*(?:\s+[\p{L}][\p{L}\d]*)*)\s+(-?[0-9]+)$");
 
             if(!match.Success)
-                return ExtractInvalidMedicineName(text, "/update", @"\s+-?[0-9]+");
+                return ExtractInvalidArguments(text, "/update");
 
             string medicine = match.Groups[1].Value;
             int quantity = ParseQuantity(match.Groups[2].Value);
